@@ -4,6 +4,12 @@ import { IsNull, Not, FindOptionsSelect } from "typeorm";
 import { Token } from "../entities";
 import { BaseRepository } from "./base.repository";
 import { UnitOfWork } from "../unitOfWork";
+import { ETH_ADDRESS_IN_CONTRACTS, ZERO_ADDRESS } from "../constants";
+
+// ETH can be stored with either of these L1 addresses: the zero address, or the 0x...01 sentinel
+// that the asset router uses for bridged ETH. Off-chain data providers report ETH under the zero
+// address, so an ETH update has to match both.
+const ETH_L1_ADDRESSES = [ZERO_ADDRESS, ETH_ADDRESS_IN_CONTRACTS];
 
 @Injectable()
 export class TokenRepository extends BaseRepository<Token> {
@@ -85,11 +91,14 @@ export class TokenRepository extends BaseRepository<Token> {
       throw new Error("l1Address or l2Address must be provided");
     }
     const transactionManager = this.unitOfWork.getTransactionManager();
+    const isEth = l1Address && ETH_L1_ADDRESSES.includes(l1Address.toLowerCase());
     await transactionManager.update(
       this.entityTarget,
-      {
-        ...(l1Address ? { l1Address } : { l2Address }),
-      },
+      isEth
+        ? ETH_L1_ADDRESSES.map((ethL1Address) => ({ l1Address: ethL1Address }))
+        : {
+            ...(l1Address ? { l1Address } : { l2Address }),
+          },
       {
         liquidity,
         usdPrice,
