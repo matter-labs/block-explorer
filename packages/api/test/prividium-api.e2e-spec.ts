@@ -24,6 +24,7 @@ import { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import express from "express";
 import cookieSession from "cookie-session";
+import nock from "nock";
 
 describe("Prividium API (e2e)", () => {
   let app: INestApplication;
@@ -544,7 +545,28 @@ describe("Prividium API (e2e)", () => {
 
     afterEach(() => {
       fetchSpy.mockRestore();
+      nock.cleanAll();
     });
+
+    const FORBIDDEN_RESPONSE = { status: "0", message: "NOTOK", result: "Forbidden request" };
+    const VERIFIED_RESPONSE = { status: "1", message: "OK", result: "123" };
+
+    const verificationRequest = {
+      contractaddress: otherAddress,
+      sourceCode: "// SPDX-License-Identifier: UNLICENSED",
+      codeformat: "solidity-single-file",
+      contractname: "contracts/HelloWorld.sol:HelloWorld",
+      compilerversion: "0.8.17",
+      optimizationUsed: "1",
+    };
+
+    // Answers the verification request the explorer forwards to the verifier service.
+    const mockVerifier = () => {
+      const configService = app.get(ConfigService);
+      return nock(configService.get<string>("contractVerificationApiUrl"))
+        .post(`/v2/verify/${configService.get<number>("chainId")}/${otherAddress.toLowerCase()}`)
+        .reply(200, { verificationId: 123 });
+    };
 
     it.each(["/API/account/txlist", "/Api/account/txlist", "/aPi/Account/TxList"])(
       "denies %s to a session without full read access and leaks no transactions",
@@ -595,7 +617,7 @@ describe("Prividium API (e2e)", () => {
       };
 
       const verifyContract = (path: string, body: Record<string, string> = {}) =>
-        agent.post(path).send({ contractaddress: otherAddress, ...body });
+        agent.post(path).send({ ...verificationRequest, ...body });
 
       it.each(["full_read_access", "full_sequencer_rpc_access"])(
         "allows read endpoints to a session with %s",
@@ -627,20 +649,33 @@ describe("Prividium API (e2e)", () => {
         async (_, path: string, body: Record<string, string>) => {
           await loginWith(["full_read_access", "admin_read", "admin_write"]);
 
+          const verifier = mockVerifier();
+
           const response = await verifyContract(path, body);
 
-          expect(response.body).toEqual({ status: "0", message: "NOTOK", result: "Forbidden request" });
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+          expect(verifier.isDone()).toBe(false);
         }
       );
 
-      it("lets contract verification through to a session with full_sequencer_rpc_access", async () => {
-        await loginWith(["full_sequencer_rpc_access"]);
+      it.each([
+        ["the module and action in the query", "/api?module=contract&action=verifysourcecode", {}],
+        ["the module and action in the body", "/api", { module: "contract", action: "verifysourcecode" }],
+        ["the contract route", "/api/contract/verifysourcecode", {}],
+      ])(
+        "submits contract verification via %s for a session with full_sequencer_rpc_access",
+        async (_, path: string, body: Record<string, string>) => {
+          await loginWith(["full_sequencer_rpc_access"]);
+          const verifier = mockVerifier();
 
-        const response = await verifyContract("/api?module=contract&action=verifysourcecode");
+          const response = await verifyContract(path, body);
 
-        // past the permission check, the incomplete request fails validation
-        expect(response.body.result).not.toBe("Forbidden request");
-      });
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(VERIFIED_RESPONSE);
+          expect(verifier.isDone()).toBe(true);
+        }
+      );
     });
 
     describe("contract verification with an m2m app api key or a bearer token", () => {
@@ -648,7 +683,7 @@ describe("Prividium API (e2e)", () => {
         request(app.getHttpServer())
           .post("/api?module=contract&action=verifysourcecode")
           .set(headers)
-          .send({ contractaddress: otherAddress });
+          .send(verificationRequest);
 
       const mockPermissions = (systemPermissions: string[]) =>
         fetchSpy.mockReset().mockImplementation(async (url: URL) => ({
@@ -667,34 +702,50 @@ describe("Prividium API (e2e)", () => {
       it("refuses an m2m app with read access only", async () => {
         mockPermissions(["full_read_access", "admin_read", "admin_write"]);
 
+        const verifier = mockVerifier();
+
         const response = await verifyContract({ "x-api-key": "m2m-api-key" });
 
-        expect(response.body).toEqual({ status: "0", message: "NOTOK", result: "Forbidden request" });
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+        expect(verifier.isDone()).toBe(false);
       });
 
       it("lets an m2m app with full_sequencer_rpc_access through", async () => {
         mockPermissions(["full_sequencer_rpc_access"]);
 
+        const verifier = mockVerifier();
+
         const response = await verifyContract({ "x-api-key": "m2m-api-key" });
 
-        expect(response.body.result).not.toBe("Forbidden request");
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(VERIFIED_RESPONSE);
+        expect(verifier.isDone()).toBe(true);
       });
 
       it("refuses a bearer token with read access only", async () => {
         mockPermissions(["full_read_access", "admin_read", "admin_write"]);
 
+        const verifier = mockVerifier();
+
         // A token of its own: ExplorerSessionVerifier caches which application each token was issued to.
         const response = await verifyContract({ Authorization: "Bearer verifier-token" });
 
-        expect(response.body).toEqual({ status: "0", message: "NOTOK", result: "Forbidden request" });
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+        expect(verifier.isDone()).toBe(false);
       });
 
       it("lets a bearer token with full_sequencer_rpc_access through", async () => {
         mockPermissions(["full_sequencer_rpc_access"]);
 
+        const verifier = mockVerifier();
+
         const response = await verifyContract({ Authorization: "Bearer verifier-token" });
 
-        expect(response.body.result).not.toBe("Forbidden request");
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(VERIFIED_RESPONSE);
+        expect(verifier.isDone()).toBe(true);
       });
     });
 
