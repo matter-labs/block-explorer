@@ -747,6 +747,63 @@ describe("Prividium API (e2e)", () => {
         expect(response.body).toEqual(VERIFIED_RESPONSE);
         expect(verifier.isDone()).toBe(true);
       });
+
+      // As hardhat verify and forge verify-contract send it.
+      describe("with the m2m app api key as the Etherscan apikey parameter", () => {
+        const verifyWithApiKeyInQuery = () =>
+          request(app.getHttpServer())
+            .post("/api?module=contract&action=verifysourcecode&apikey=m2m-api-key")
+            .type("form")
+            .send(verificationRequest);
+
+        const verifyWithApiKeyInBody = () =>
+          request(app.getHttpServer())
+            .post("/api")
+            .type("form")
+            .send({ module: "contract", action: "verifysourcecode", apikey: "m2m-api-key", ...verificationRequest });
+
+        it.each([
+          ["query", verifyWithApiKeyInQuery],
+          ["form body", verifyWithApiKeyInBody],
+        ])("lets an m2m app with full_sequencer_rpc_access through with the key in the %s", async (_, verify) => {
+          mockPermissions(["full_sequencer_rpc_access"]);
+          const verifier = mockVerifier();
+
+          const response = await verify();
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(VERIFIED_RESPONSE);
+          expect(verifier.isDone()).toBe(true);
+          expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
+            headers: expect.objectContaining({ "x-api-key": "m2m-api-key" }),
+          });
+        });
+
+        it.each([
+          ["query", verifyWithApiKeyInQuery],
+          ["form body", verifyWithApiKeyInBody],
+        ])("refuses an m2m app with read access only with the key in the %s", async (_, verify) => {
+          mockPermissions(["full_read_access"]);
+          const verifier = mockVerifier();
+
+          const response = await verify();
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+          expect(verifier.isDone()).toBe(false);
+        });
+
+        it("lets an m2m app with read access only read with the key in the query", async () => {
+          mockPermissions(["full_read_access"]);
+
+          const response = await request(app.getHttpServer()).get(
+            `/api?module=account&action=txlist&address=${otherAddress}&page=1&offset=10&apikey=m2m-api-key`
+          );
+
+          expect(response.status).toBe(200);
+          expect(JSON.stringify(response.body)).toContain(otherTxHash);
+        });
+      });
     });
 
     it("refuses the api route when the bearer token was issued to another application", async () => {

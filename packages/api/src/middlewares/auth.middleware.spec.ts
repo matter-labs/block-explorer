@@ -385,6 +385,34 @@ describe("AuthMiddleware", () => {
       expect(next).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["query", { query: { apikey: "m2m-api-key" }, body: {} }],
+      ["form body", { query: {}, body: { apikey: "m2m-api-key" } }],
+    ])("accepts the api key as the Etherscan apikey parameter in the %s", async (_, params) => {
+      mockM2mAppResponse([{ roleName: "indexer", systemPermissions: ["full_read_access"], organizationId: null }]);
+      const middleware = buildMiddleware();
+      const req = apiKeyRequest();
+      req.headers = {};
+      Object.assign(req, params);
+      const next = jest.fn();
+      await middleware.use(req, mock<Response>(), next);
+      expect(next).toHaveBeenCalled();
+      expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
+        headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+      });
+    });
+
+    it("prefers the x-api-key header over the apikey parameter", async () => {
+      mockM2mAppResponse([{ roleName: "indexer", systemPermissions: ["full_read_access"], organizationId: null }]);
+      const middleware = buildMiddleware();
+      const req = apiKeyRequest("header-api-key");
+      Object.assign(req, { query: { apikey: "param-api-key" }, body: {} });
+      await middleware.use(req, mock<Response>(), jest.fn());
+      expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
+        headers: { "x-api-key": "header-api-key", "X-Forwarded-For": "203.0.113.7" },
+      });
+    });
+
     it("uses the bearer token when both a bearer token and an api key are sent", async () => {
       const transform = jest.fn().mockResolvedValue({ hasFullReadAccess: true });
       (AddUserRolesPipe as jest.Mock).mockImplementation(() => ({ transform }));

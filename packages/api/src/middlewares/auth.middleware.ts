@@ -57,16 +57,20 @@ export class AuthMiddleware implements NestMiddleware {
   }
 
   // API clients authenticate with a bearer token or an m2m app API key, the explorer app with its session cookie.
+  // Etherscan-compatible tools (hardhat verify, forge verify-contract) send the m2m app API key as the apikey
+  // parameter, in the query or in the form body.
   private async authenticateApiRequest(req: Request, pathname: string) {
     const token = req.headers.authorization?.split(" ")[1];
-    const apiKey = req.headers["x-api-key"];
+    const apiKey = [req.headers["x-api-key"], req.query?.apikey, req.body?.apikey].find(
+      (key): key is string => typeof key === "string" && key !== ""
+    );
     if (token) {
       const addUserRolesPipe = new AddUserRolesPipe(this.configService);
       const user = await addUserRolesPipe.transform({ address: "", wallets: [], token });
       await this.assertExplorerSession(token);
       return user;
     }
-    if (typeof apiKey === "string" && apiKey) {
+    if (apiKey) {
       return this.fetchM2mAppPermissions(apiKey, req.ip);
     }
     if (req.session?.token) {
