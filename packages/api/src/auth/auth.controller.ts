@@ -57,12 +57,11 @@ export class AuthController {
     address: string | null;
     wallets: string[];
     hasFullReadAccess: boolean;
-    hasAdminRead: boolean;
     hasFullWriteAccess: boolean;
   }> {
     try {
       // Reject junk tokens before spending the permissions API's shared auth rate limit.
-      const { hasFullReadAccess, hasAdminRead, hasFullWriteAccess } = await this.fetchUserProfile(body.token);
+      const { hasFullReadAccess, hasFullWriteAccess } = await this.fetchUserProfile(body.token);
       const [wallets, { expiresAt }] = await Promise.all([
         this.fetchUserWallets(body.token),
         this.explorerSessions.establish(this.configService.get("prividium.permissionsApiUrl"), body.token),
@@ -74,7 +73,6 @@ export class AuthController {
       req.session.address = address;
       req.session.token = body.token;
       req.session.hasFullReadAccess = hasFullReadAccess;
-      req.session.hasAdminRead = hasAdminRead;
       req.session.hasFullWriteAccess = hasFullWriteAccess;
       req.session.expiresAt = expiresAt;
       req.session.audienceChecked = true;
@@ -82,7 +80,6 @@ export class AuthController {
         address: address === NO_WALLET_VIEWER ? null : address,
         wallets,
         hasFullReadAccess,
-        hasAdminRead,
         hasFullWriteAccess,
       };
     } catch (error) {
@@ -140,7 +137,6 @@ export class AuthController {
       address: req.session.address === NO_WALLET_VIEWER ? null : req.session.address,
       wallets: req.session.wallets,
       hasFullReadAccess: req.session.hasFullReadAccess ?? false,
-      hasAdminRead: req.session.hasAdminRead ?? false,
       hasFullWriteAccess: req.session.hasFullWriteAccess ?? false,
     };
   }
@@ -168,9 +164,7 @@ export class AuthController {
     return validatedData.data.wallets;
   }
 
-  private async fetchUserProfile(
-    token: string
-  ): Promise<{ hasFullReadAccess: boolean; hasAdminRead: boolean; hasFullWriteAccess: boolean }> {
+  private async fetchUserProfile(token: string): Promise<{ hasFullReadAccess: boolean; hasFullWriteAccess: boolean }> {
     const response = await fetch(new URL("/api/profiles/me", this.configService.get("prividium.permissionsApiUrl")), {
       headers: { Authorization: `Bearer ${token}` },
     });

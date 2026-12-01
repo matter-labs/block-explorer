@@ -440,7 +440,6 @@ describe("AddressController", () => {
           address: mockUser,
           wallets: [mockUser, blockchainAddress],
           hasFullReadAccess: false,
-          hasAdminRead: false,
         });
         serviceMock.findOne.mockResolvedValue(mock<Address>({ address: blockchainAddress, bytecode: "0x" }));
         (transactionServiceMock.getAccountNonce as jest.Mock).mockResolvedValueOnce(5).mockResolvedValueOnce(3);
@@ -454,7 +453,6 @@ describe("AddressController", () => {
           address: mockUser,
           wallets: [mockUser],
           hasFullReadAccess: true,
-          hasAdminRead: false,
         });
         serviceMock.findOne.mockResolvedValue(mock<Address>({ address: blockchainAddress, bytecode: "0x" }));
         (transactionServiceMock.getAccountNonce as jest.Mock).mockResolvedValueOnce(5).mockResolvedValueOnce(3);

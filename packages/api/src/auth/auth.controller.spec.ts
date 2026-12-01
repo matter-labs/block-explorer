@@ -73,13 +73,11 @@ describe("AuthController", () => {
         address: mockWalletAddress,
         wallets: mockWallets,
         hasFullReadAccess: true,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
       expect(req.session.address).toBe(mockWalletAddress);
       expect(req.session.wallets).toEqual(mockWallets);
       expect(req.session.hasFullReadAccess).toBe(true);
-      expect(req.session.hasAdminRead).toBe(false);
       expect(req.session.hasFullWriteAccess).toBe(false);
       expect(req.session.token).toBe(mockToken);
       expect(req.session.audienceChecked).toBe(true);
@@ -185,7 +183,6 @@ describe("AuthController", () => {
         new HttpException("Token was not issued for the block explorer", 403)
       );
       expect(req.session.token).toBeUndefined();
-      expect(req.session.hasAdminRead).toBeUndefined();
       expect(req.session.audienceChecked).toBeUndefined();
     });
 
@@ -261,7 +258,6 @@ describe("AuthController", () => {
         address: null,
         wallets: [],
         hasFullReadAccess: true,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
       expect(req.session.address).toBe(NO_WALLET_VIEWER);
@@ -277,7 +273,6 @@ describe("AuthController", () => {
         address: null,
         wallets: [],
         hasFullReadAccess: false,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
       expect(req.session.address).toBe(NO_WALLET_VIEWER);
@@ -390,7 +385,6 @@ describe("AuthController", () => {
         address: mockWalletAddress,
         wallets: mockWallets,
         hasFullReadAccess: true,
-        hasAdminRead: true,
         hasFullWriteAccess: true,
       };
       const res = await controller.me(req);
@@ -398,7 +392,6 @@ describe("AuthController", () => {
         address: mockWalletAddress,
         wallets: mockWallets,
         hasFullReadAccess: true,
-        hasAdminRead: true,
         hasFullWriteAccess: true,
       });
     });
@@ -410,13 +403,12 @@ describe("AuthController", () => {
     });
 
     it("returns null when the session has no wallets", async () => {
-      req.session = { address: NO_WALLET_VIEWER, wallets: [], hasFullReadAccess: true, hasAdminRead: false };
+      req.session = { address: NO_WALLET_VIEWER, wallets: [], hasFullReadAccess: true };
       const res = await controller.me(req);
       expect(res).toEqual({
         address: null,
         wallets: [],
         hasFullReadAccess: true,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
     });
@@ -429,7 +421,6 @@ describe("AuthController", () => {
         address: mockWalletAddress,
         wallets: mockWallets,
         hasFullReadAccess: false,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
     });

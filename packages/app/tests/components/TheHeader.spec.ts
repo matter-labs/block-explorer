@@ -75,7 +75,6 @@ describe("TheHeader:", () => {
       loggedIn: true,
       address: "0x1",
       wallets: ["0x1"],
-      hasAdminRead: false,
       ...permissions,
     });
 

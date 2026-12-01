@@ -21,7 +21,6 @@ const loggedInUser = (hasFullWriteAccess: boolean): UserContext => ({
   address: "0x1",
   wallets: ["0x1"],
   hasFullReadAccess: true,
-  hasAdminRead: false,
   hasFullWriteAccess,
 });
 

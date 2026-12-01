@@ -97,7 +97,6 @@ describe("useLogin", () => {
         address: "0x1",
         wallets: ["0x1"],
         hasFullReadAccess: true,
-        hasAdminRead: false,
         hasFullWriteAccess: true,
       });
 
@@ -107,7 +106,6 @@ describe("useLogin", () => {
         address: "0x1",
         wallets: ["0x1"],
         hasFullReadAccess: true,
-        hasAdminRead: false,
         hasFullWriteAccess: true,
         loggedIn: true,
       });
@@ -118,7 +116,6 @@ describe("useLogin", () => {
         address: "0x1",
         wallets: ["0x1"],
         hasFullReadAccess: true,
-        hasAdminRead: true,
       });
 
       await useLogin(context, logger).initializeLogin();

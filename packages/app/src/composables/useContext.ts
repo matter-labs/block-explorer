@@ -16,7 +16,6 @@ export type UserContext =
       address: string | null;
       wallets: string[];
       hasFullReadAccess: boolean;
-      hasAdminRead: boolean;
       hasFullWriteAccess: boolean;
       loggedIn: true;
     }

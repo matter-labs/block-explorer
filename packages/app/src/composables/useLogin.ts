@@ -71,14 +71,12 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
         address: string | null;
         wallets: string[];
         hasFullReadAccess: boolean;
-        hasAdminRead: boolean;
         hasFullWriteAccess: boolean;
       }>("/auth/me");
       context.user.value = {
         address: response.address,
         wallets: response.wallets,
         hasFullReadAccess: response.hasFullReadAccess,
-        hasAdminRead: response.hasAdminRead,
         hasFullWriteAccess: response.hasFullWriteAccess ?? false,
         loggedIn: true,
       };
@@ -119,7 +117,6 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
           address: string | null;
           wallets: string[];
           hasFullReadAccess: boolean;
-          hasAdminRead: boolean;
           hasFullWriteAccess: boolean;
         }>("/auth/login", {
           method: "POST",
@@ -129,7 +126,6 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
           address: response.address,
           wallets: response.wallets,
           hasFullReadAccess: response.hasFullReadAccess,
-          hasAdminRead: response.hasAdminRead,
           hasFullWriteAccess: response.hasFullWriteAccess ?? false,
           loggedIn: true,
         };

@@ -37,7 +37,6 @@ const userWith = (permissions: { hasFullReadAccess: boolean; hasFullWriteAccess:
   loggedIn: true,
   address: "0x123",
   wallets: ["0x123"],
-  hasAdminRead: false,
   ...permissions,
 });
 

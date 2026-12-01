@@ -152,7 +152,6 @@ describe("Prividium API (e2e)", () => {
         address: mockWalletAddress,
         wallets: [mockWalletAddress],
         hasFullReadAccess: false,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
       expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
@@ -164,7 +163,6 @@ describe("Prividium API (e2e)", () => {
         address: mockWalletAddress,
         wallets: [mockWalletAddress],
         hasFullReadAccess: false,
-        hasAdminRead: false,
         hasFullWriteAccess: false,
       });
 
@@ -391,7 +389,6 @@ describe("Prividium API (e2e)", () => {
           wallets: [mockWalletAddress],
           token,
           hasFullReadAccess: true,
-          hasAdminRead: true,
           expiresAt: new Date(2100, 0, 0).toISOString(),
         });
         res.end();

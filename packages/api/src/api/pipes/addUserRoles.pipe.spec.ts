@@ -98,46 +98,6 @@ describe("AddUserRolesPipe", () => {
     }
   );
 
-  it("sets hasAdminRead to false when no role has admin_read permission", async () => {
-    fetchSpy.mockResolvedValueOnce({
-      status: 200,
-      json: jest.fn().mockResolvedValue({
-        roles: [{ roleName: "trader", systemPermissions: ["contract_deployment"] }],
-        wallets: [{ walletAddress: "0x01" }],
-      }),
-    });
-
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
-    expect(user.hasAdminRead).toBe(false);
-  });
-
-  it("sets hasAdminRead to true when a role has admin_read permission", async () => {
-    fetchSpy.mockResolvedValueOnce({
-      status: 200,
-      json: jest.fn().mockResolvedValue({
-        roles: [{ roleName: "admin", systemPermissions: ["admin_read", "full_read_access"] }],
-        wallets: [{ walletAddress: "0x01" }],
-      }),
-    });
-
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
-    expect(user.hasAdminRead).toBe(true);
-  });
-
-  it("sets hasAdminRead independently from hasFullReadAccess", async () => {
-    fetchSpy.mockResolvedValueOnce({
-      status: 200,
-      json: jest.fn().mockResolvedValue({
-        roles: [{ roleName: "sequencer", systemPermissions: ["full_sequencer_rpc_access"] }],
-        wallets: [{ walletAddress: "0x01" }],
-      }),
-    });
-
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
-    expect(user.hasFullReadAccess).toBe(true);
-    expect(user.hasAdminRead).toBe(false);
-  });
-
   it("sets hasFullWriteAccess to true when a role has full_sequencer_rpc_access permission", async () => {
     fetchSpy.mockResolvedValueOnce({
       status: 200,
@@ -163,19 +123,6 @@ describe("AddUserRolesPipe", () => {
     const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(true);
     expect(user.hasFullWriteAccess).toBe(false);
-  });
-
-  it("sets hasAdminRead to false for write permissions", async () => {
-    fetchSpy.mockResolvedValueOnce({
-      status: 200,
-      json: jest.fn().mockResolvedValue({
-        roles: [{ roleName: "admin", systemPermissions: ["admin_write"] }],
-        wallets: [{ walletAddress: "0x01" }],
-      }),
-    });
-
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
-    expect(user.hasAdminRead).toBe(false);
   });
 
   it("ignores write permissions granted by organization-scoped roles", async () => {
@@ -244,7 +191,6 @@ describe("AddUserRolesPipe", () => {
 
     const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(false);
-    expect(user.hasAdminRead).toBe(false);
   });
 
   it("replaces cached wallets with the live wallet list, matching the selected wallet case-insensitively", async () => {
