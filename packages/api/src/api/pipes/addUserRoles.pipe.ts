@@ -15,9 +15,9 @@ export type UserWithPermissions = UserParam & Permissions;
 
 export const ADMIN_READ_PERMISSION = "admin_read";
 // Permissions that allow write actions in the explorer, such as contract verification.
-export const WRITE_PERMISSIONS = new Set(["full_sequencer_rpc_access", "admin_write"]);
+export const WRITE_PERMISSIONS = new Set(["full_sequencer_rpc_access"]);
 // Permissions that grant unrestricted read access to all on-chain data in the explorer.
-export const READ_ALL_PERMISSIONS = new Set(["full_read_access", ADMIN_READ_PERMISSION, ...WRITE_PERMISSIONS]);
+export const READ_ALL_PERMISSIONS = new Set(["full_read_access", ...WRITE_PERMISSIONS]);
 
 const userProfileSchema = z.object({
   roles: z.array(

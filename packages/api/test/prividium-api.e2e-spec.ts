@@ -597,7 +597,7 @@ describe("Prividium API (e2e)", () => {
       const verifyContract = (path: string, body: Record<string, string> = {}) =>
         agent.post(path).send({ contractaddress: otherAddress, ...body });
 
-      it.each(["full_read_access", "admin_read", "full_sequencer_rpc_access", "admin_write"])(
+      it.each(["full_read_access", "full_sequencer_rpc_access"])(
         "allows read endpoints to a session with %s",
         async (permission) => {
           await loginWith([permission]);
@@ -609,6 +609,15 @@ describe("Prividium API (e2e)", () => {
         }
       );
 
+      it.each(["admin_read", "admin_write"])("denies read endpoints to a session with %s only", async (permission) => {
+        await loginWith([permission]);
+
+        const response = await agent.get(`/api/account/txlist?address=${otherAddress}&page=1&offset=10`);
+
+        expect(response.status).toBe(403);
+        expect(JSON.stringify(response.body)).not.toContain(otherTxHash);
+      });
+
       it.each([
         ["the module and action in the query", "/api?module=contract&action=verifysourcecode", {}],
         ["the module and action in the body", "/api", { module: "contract", action: "verifysourcecode" }],
@@ -616,7 +625,7 @@ describe("Prividium API (e2e)", () => {
       ])(
         "refuses contract verification via %s to a session with full read access only",
         async (_, path: string, body: Record<string, string>) => {
-          await loginWith(["full_read_access", "admin_read"]);
+          await loginWith(["full_read_access", "admin_read", "admin_write"]);
 
           const response = await verifyContract(path, body);
 
@@ -624,17 +633,14 @@ describe("Prividium API (e2e)", () => {
         }
       );
 
-      it.each(["full_sequencer_rpc_access", "admin_write"])(
-        "lets contract verification through to a session with %s",
-        async (permission) => {
-          await loginWith([permission]);
+      it("lets contract verification through to a session with full_sequencer_rpc_access", async () => {
+        await loginWith(["full_sequencer_rpc_access"]);
 
-          const response = await verifyContract("/api?module=contract&action=verifysourcecode");
+        const response = await verifyContract("/api?module=contract&action=verifysourcecode");
 
-          // past the permission check, the incomplete request fails validation
-          expect(response.body.result).not.toBe("Forbidden request");
-        }
-      );
+        // past the permission check, the incomplete request fails validation
+        expect(response.body.result).not.toBe("Forbidden request");
+      });
     });
 
     describe("contract verification with an m2m app api key or a bearer token", () => {
@@ -659,15 +665,15 @@ describe("Prividium API (e2e)", () => {
         }));
 
       it("refuses an m2m app with read access only", async () => {
-        mockPermissions(["full_read_access", "admin_read"]);
+        mockPermissions(["full_read_access", "admin_read", "admin_write"]);
 
         const response = await verifyContract({ "x-api-key": "m2m-api-key" });
 
         expect(response.body).toEqual({ status: "0", message: "NOTOK", result: "Forbidden request" });
       });
 
-      it.each(["full_sequencer_rpc_access", "admin_write"])("lets an m2m app with %s through", async (permission) => {
-        mockPermissions([permission]);
+      it("lets an m2m app with full_sequencer_rpc_access through", async () => {
+        mockPermissions(["full_sequencer_rpc_access"]);
 
         const response = await verifyContract({ "x-api-key": "m2m-api-key" });
 
@@ -675,7 +681,7 @@ describe("Prividium API (e2e)", () => {
       });
 
       it("refuses a bearer token with read access only", async () => {
-        mockPermissions(["full_read_access", "admin_read"]);
+        mockPermissions(["full_read_access", "admin_read", "admin_write"]);
 
         // A token of its own: ExplorerSessionVerifier caches which application each token was issued to.
         const response = await verifyContract({ Authorization: "Bearer verifier-token" });
@@ -683,16 +689,13 @@ describe("Prividium API (e2e)", () => {
         expect(response.body).toEqual({ status: "0", message: "NOTOK", result: "Forbidden request" });
       });
 
-      it.each(["full_sequencer_rpc_access", "admin_write"])(
-        "lets a bearer token with %s through",
-        async (permission) => {
-          mockPermissions([permission]);
+      it("lets a bearer token with full_sequencer_rpc_access through", async () => {
+        mockPermissions(["full_sequencer_rpc_access"]);
 
-          const response = await verifyContract({ Authorization: "Bearer verifier-token" });
+        const response = await verifyContract({ Authorization: "Bearer verifier-token" });
 
-          expect(response.body.result).not.toBe("Forbidden request");
-        }
-      );
+        expect(response.body.result).not.toBe("Forbidden request");
+      });
     });
 
     it("refuses the api route when the bearer token was issued to another application", async () => {
