@@ -28,7 +28,7 @@ const contract: Contract = {
   creatorTxHash: "0xcdab4a39d32a15bafb0b992da1dff8a4b782be450be63c8a64c955758370574f",
   createdInBlockNumber: 142622,
   isEvmLike: false,
-  verificationAccess: "granted",
+  verificationInfoAccess: "granted",
   verificationInfo: {
     abi: [
       {
@@ -236,7 +236,7 @@ describe("ContractBytecode", () => {
   });
 
   it("tells users who may not view the source code so, instead of offering verification", () => {
-    const wrapper = mountWith({ verificationInfo: null, verificationAccess: "denied" });
+    const wrapper = mountWith({ verificationInfo: null, verificationInfoAccess: "denied" });
 
     expect(wrapper.find(".verified-contract-container").text()).toBe(
       "You don't have permission to view this contract's source code"

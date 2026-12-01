@@ -1,6 +1,6 @@
 <template>
   <div class="contract-bytecode-container">
-    <div class="verified-contract-container" v-if="contract.verificationAccess === 'denied'">
+    <div class="verified-contract-container" v-if="contract.verificationInfoAccess === 'denied'">
       <div class="title">{{ t("contract.bytecode.noSourceCodeAccess") }}</div>
     </div>
     <div class="verified-contract-container" v-else-if="!contract.verificationInfo && canVerifyContracts">

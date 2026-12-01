@@ -173,7 +173,7 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: mappedVerificationInfo,
-        verificationAccess: "granted",
+        verificationInfoAccess: "granted",
         proxyInfo: {
           implementation: {
             address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a10",
@@ -195,7 +195,7 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: null,
-        verificationAccess: "granted",
+        verificationInfoAccess: "granted",
         proxyInfo: null,
       });
     });
@@ -227,7 +227,7 @@ describe("useAddresses", () => {
           address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c",
           type: "contract",
           verificationInfo: null,
-          verificationAccess: "denied",
+          verificationInfoAccess: "denied",
         });
       }
     );
@@ -248,7 +248,7 @@ describe("useAddresses", () => {
       await getByAddress("0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c");
 
       expect(isRequestFailed.value).toBe(false);
-      expect(item.value).toMatchObject({ verificationInfo: null, verificationAccess: "granted" });
+      expect(item.value).toMatchObject({ verificationInfo: null, verificationInfoAccess: "granted" });
     });
 
     it("takes proxy implementation contract from implementation function when it exists", async () => {
@@ -261,7 +261,7 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: mappedVerificationInfo,
-        verificationAccess: "granted",
+        verificationInfoAccess: "granted",
         proxyInfo: {
           implementation: {
             address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a10",
@@ -288,7 +288,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
-          verificationAccess: "granted",
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a12",
@@ -314,7 +314,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
-          verificationAccess: "granted",
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a13",
@@ -341,7 +341,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
-          verificationAccess: "granted",
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a14",
@@ -367,7 +367,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
-          verificationAccess: "granted",
+          verificationInfoAccess: "granted",
           proxyInfo: null,
         });
       });

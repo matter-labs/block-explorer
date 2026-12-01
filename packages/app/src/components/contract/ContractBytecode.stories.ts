@@ -28,7 +28,7 @@ const contract: Contract = {
   creatorTxHash: "0xcdab4a39d32a15bafb0b992da1dff8a4b782be450be63c8a64c955758370574f",
   createdInBlockNumber: 142622,
   isEvmLike: false,
-  verificationAccess: "granted",
+  verificationInfoAccess: "granted",
   verificationInfo: {
     abi: [
       {
@@ -101,6 +101,6 @@ NoSourceCodeAccess.args = {
   contract: {
     ...contract,
     verificationInfo: null,
-    verificationAccess: "denied",
+    verificationInfoAccess: "denied",
   },
 };
