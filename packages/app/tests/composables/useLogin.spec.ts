@@ -44,13 +44,60 @@ describe("useLogin", () => {
     } as unknown as Context;
   });
 
+  describe("waitForSession", () => {
+    // Fresh modules, as the session is loaded once per page load.
+    const importUseLogin = async () => {
+      vi.resetModules();
+      const { $fetch: freshFetch } = await import("ohmyfetch");
+      return { ...(await import("@/composables/useLogin")), fetch: freshFetch as unknown as SpyInstance };
+    };
+
+    const isSettled = async (promise: Promise<void>) => {
+      let settled = false;
+      promise.then(() => (settled = true));
+      await new Promise((resolve) => setTimeout(resolve));
+      return settled;
+    };
+
+    it("settles once initializeLogin has loaded the session", async () => {
+      const { default: freshUseLogin, waitForSession, fetch } = await importUseLogin();
+      let respond: (value: unknown) => void = () => undefined;
+      fetch.mockReturnValueOnce(new Promise((resolve) => (respond = resolve)));
+
+      const initialization = freshUseLogin(context, logger).initializeLogin();
+
+      expect(await isSettled(waitForSession())).toBe(false);
+      respond({ address: "0x1", wallets: ["0x1"], hasFullReadAccess: true, hasFullWriteAccess: true });
+      await initialization;
+      expect(await isSettled(waitForSession())).toBe(true);
+    });
+
+    it("settles when loading the session fails", async () => {
+      const { default: freshUseLogin, waitForSession, fetch } = await importUseLogin();
+      fetch.mockRejectedValueOnce(failWith(500));
+
+      await freshUseLogin(context, logger).initializeLogin();
+
+      expect(await isSettled(waitForSession())).toBe(true);
+    });
+
+    it("settles after the login callback, which skips initializeLogin", async () => {
+      const { default: freshUseLogin, waitForSession } = await importUseLogin();
+      context.currentNetwork = computed(() => ({ prividium: false })) as Context["currentNetwork"];
+
+      await expect(freshUseLogin(context, logger).handlePrividiumCallback()).rejects.toThrow();
+
+      expect(await isSettled(waitForSession())).toBe(true);
+    });
+  });
+
   describe("initializeLogin", () => {
     it("stores the session returned by the API", async () => {
       fetchSpy.mockResolvedValueOnce({
         address: "0x1",
         wallets: ["0x1"],
         hasFullReadAccess: true,
-        hasAdminRead: false,
+        hasFullWriteAccess: true,
       });
 
       await useLogin(context, logger).initializeLogin();
@@ -59,9 +106,21 @@ describe("useLogin", () => {
         address: "0x1",
         wallets: ["0x1"],
         hasFullReadAccess: true,
-        hasAdminRead: false,
+        hasFullWriteAccess: true,
         loggedIn: true,
       });
+    });
+
+    it("treats a session from an API without the full write access flag as not having it", async () => {
+      fetchSpy.mockResolvedValueOnce({
+        address: "0x1",
+        wallets: ["0x1"],
+        hasFullReadAccess: true,
+      });
+
+      await useLogin(context, logger).initializeLogin();
+
+      expect(context.user.value).toMatchObject({ loggedIn: true, hasFullWriteAccess: false });
     });
 
     it.each([401, 403])("logs out when the API rejects the session with %i", async (status) => {

@@ -1,84 +1,64 @@
 import { ref } from "vue";
-import { createMemoryHistory, createRouter } from "vue-router";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UserContext } from "@/composables/useContext";
+import type { Router } from "vue-router";
 
-// Mock useRuntimeConfig
 const mockAppEnvironment = vi.fn(() => "default");
+const mockUser = ref<UserContext>({ loggedIn: false });
+const session = { loaded: Promise.resolve() };
+
 vi.mock("@/composables/useRuntimeConfig", () => ({
   default: () => ({
     appEnvironment: mockAppEnvironment(),
   }),
 }));
 
-// Mock useContext
-const mockUser = ref<UserContext>({ loggedIn: false });
 vi.mock("@/composables/useContext", () => ({
   default: () => ({
     user: mockUser,
   }),
 }));
 
-describe("Router Navigation Guard", () => {
-  let router: ReturnType<typeof createRouter>;
+vi.mock("@/composables/useLogin", () => ({
+  waitForSession: () => session.loaded,
+}));
 
-  beforeEach(() => {
-    // Reset mocks
+// The guard is under test, not the views.
+vi.mock("@/views/HomeView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/views/LoginView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/views/AuthCallbackView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/views/NotAuthorizedView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/views/ContractVerificationView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/views/BlocksView.vue", () => ({ default: { template: "<div />" } }));
+
+const userWith = (permissions: { hasFullReadAccess: boolean; hasFullWriteAccess: boolean }): UserContext => ({
+  loggedIn: true,
+  address: "0x123",
+  wallets: ["0x123"],
+  ...permissions,
+});
+
+describe("router", () => {
+  let router: Router;
+
+  beforeAll(async () => {
+    // Imported after the mocks are set up: the routes use them when the module loads.
+    router = (await import("@/router")).default;
+  });
+
+  beforeEach(async () => {
     mockAppEnvironment.mockReturnValue("default");
     mockUser.value = { loggedIn: false };
-
-    // Create router with test routes
-    router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: "/", name: "home", component: { template: "<div>Home</div>" } },
-        {
-          path: "/contracts/verify",
-          name: "contract-verification",
-          component: { template: "<div>Contract Verification</div>" },
-          meta: { requiresAdmin: true },
-        },
-        {
-          path: "/not-authorized",
-          name: "not-authorized",
-          component: { template: "<div>Not Authorized</div>" },
-        },
-        {
-          path: "/public",
-          name: "public-page",
-          component: { template: "<div>Public</div>" },
-        },
-      ],
-    });
-
-    // Apply the same guard logic as in the actual router
-    router.beforeEach((to) => {
-      const isPrividium = mockAppEnvironment() === "prividium";
-
-      if (isPrividium && to.meta.requiresAdmin) {
-        const hasAdminRead = mockUser.value.loggedIn && mockUser.value.hasAdminRead;
-        if (!hasAdminRead) {
-          return { name: "not-authorized" };
-        }
-      }
-    });
+    session.loaded = Promise.resolve();
+    await router.push("/");
   });
 
   describe("in non-prividium mode", () => {
-    beforeEach(() => {
-      mockAppEnvironment.mockReturnValue("default");
-    });
-
-    it("allows access to requiresAdmin routes without authentication", async () => {
+    it("opens contract verification without a session", async () => {
       await router.push("/contracts/verify");
       expect(router.currentRoute.value.name).toBe("contract-verification");
-    });
-
-    it("allows access to public routes", async () => {
-      await router.push("/public");
-      expect(router.currentRoute.value.name).toBe("public-page");
     });
   });
 
@@ -87,57 +67,42 @@ describe("Router Navigation Guard", () => {
       mockAppEnvironment.mockReturnValue("prividium");
     });
 
-    it("redirects unauthenticated users from requiresAdmin routes to not-authorized", async () => {
-      mockUser.value = { loggedIn: false };
+    it("redirects users who are not logged in from contract verification to not-authorized", async () => {
+      await router.push("/contracts/verify");
+      expect(router.currentRoute.value.name).toBe("not-authorized");
+    });
+
+    it("redirects users with full read access only from contract verification to not-authorized", async () => {
+      mockUser.value = userWith({ hasFullReadAccess: true, hasFullWriteAccess: false });
 
       await router.push("/contracts/verify");
       expect(router.currentRoute.value.name).toBe("not-authorized");
     });
 
-    it("redirects authenticated non-admin users from requiresAdmin routes to not-authorized", async () => {
-      mockUser.value = {
-        loggedIn: true,
-        address: "0x123",
-        wallets: ["0x123"],
-        hasFullReadAccess: false,
-        hasAdminRead: false,
-      };
-
-      await router.push("/contracts/verify");
-      expect(router.currentRoute.value.name).toBe("not-authorized");
-    });
-
-    it("allows admin users to access requiresAdmin routes", async () => {
-      mockUser.value = {
-        loggedIn: true,
-        address: "0x123",
-        wallets: ["0x123"],
-        hasFullReadAccess: true,
-        hasAdminRead: true,
-      };
+    it("opens contract verification for users with full write access", async () => {
+      mockUser.value = userWith({ hasFullReadAccess: true, hasFullWriteAccess: true });
 
       await router.push("/contracts/verify");
       expect(router.currentRoute.value.name).toBe("contract-verification");
     });
 
-    it("allows unauthenticated users to access public routes", async () => {
-      mockUser.value = { loggedIn: false };
+    it("waits for the session to load when contract verification is opened directly", async () => {
+      let loadSession: () => void = () => undefined;
+      session.loaded = new Promise((resolve) => (loadSession = resolve));
 
-      await router.push("/public");
-      expect(router.currentRoute.value.name).toBe("public-page");
+      const navigation = router.push("/contracts/verify");
+      // Let the guard run before the session arrives.
+      await new Promise((resolve) => setTimeout(resolve));
+      mockUser.value = userWith({ hasFullReadAccess: true, hasFullWriteAccess: true });
+      loadSession();
+      await navigation;
+
+      expect(router.currentRoute.value.name).toBe("contract-verification");
     });
 
-    it("allows non-admin users to access public routes", async () => {
-      mockUser.value = {
-        loggedIn: true,
-        address: "0x123",
-        wallets: ["0x123"],
-        hasFullReadAccess: false,
-        hasAdminRead: false,
-      };
-
-      await router.push("/public");
-      expect(router.currentRoute.value.name).toBe("public-page");
+    it("opens routes that need no permissions without a session", async () => {
+      await router.push("/blocks/");
+      expect(router.currentRoute.value.name).toBe("blocks");
     });
   });
 });

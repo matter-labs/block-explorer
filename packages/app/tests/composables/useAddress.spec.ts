@@ -173,6 +173,7 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: mappedVerificationInfo,
+        verificationInfoAccess: "granted",
         proxyInfo: {
           implementation: {
             address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a10",
@@ -194,8 +195,60 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: null,
+        verificationInfoAccess: "granted",
         proxyInfo: null,
       });
+    });
+
+    it.each([401, 403])(
+      "loads the contract with denied verification access when the verification API answers %i",
+      async (status) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const error: any = new FetchError(String(status));
+        error.response = { status };
+        // the address lookup succeeds, the contract's verification lookup fails
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ($fetch as any)
+          .mockImplementationOnce(async (url: string) => ({
+            address: url.slice(url.length - 42),
+            balances: {},
+            type: "contract",
+          }))
+          .mockRejectedValueOnce(error);
+        const { item, isRequestFailed, getByAddress } = useAddress();
+        await getByAddress("0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c");
+
+        expect($fetch).toHaveBeenNthCalledWith(
+          2,
+          "?module=contract&action=getsourcecode&address=0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c"
+        );
+        expect(isRequestFailed.value).toBe(false);
+        expect(item.value).toMatchObject({
+          address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c",
+          type: "contract",
+          verificationInfo: null,
+          verificationInfoAccess: "denied",
+        });
+      }
+    );
+
+    it("loads the contract as not verified when the verification API answers 404", async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const error: any = new FetchError("404");
+      error.response = { status: 404 };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ($fetch as any)
+        .mockImplementationOnce(async (url: string) => ({
+          address: url.slice(url.length - 42),
+          balances: {},
+          type: "contract",
+        }))
+        .mockRejectedValueOnce(error);
+      const { item, isRequestFailed, getByAddress } = useAddress();
+      await getByAddress("0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a1c");
+
+      expect(isRequestFailed.value).toBe(false);
+      expect(item.value).toMatchObject({ verificationInfo: null, verificationInfoAccess: "granted" });
     });
 
     it("takes proxy implementation contract from implementation function when it exists", async () => {
@@ -208,6 +261,7 @@ describe("useAddresses", () => {
         balances: {},
         type: "contract",
         verificationInfo: mappedVerificationInfo,
+        verificationInfoAccess: "granted",
         proxyInfo: {
           implementation: {
             address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a10",
@@ -234,6 +288,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a12",
@@ -259,6 +314,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a13",
@@ -285,6 +341,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
+          verificationInfoAccess: "granted",
           proxyInfo: {
             implementation: {
               address: "0xc31f9d4cbf557b6cf0ad2af66d44c358f7fa7a14",
@@ -310,6 +367,7 @@ describe("useAddresses", () => {
           balances: {},
           type: "contract",
           verificationInfo: mappedVerificationInfo,
+          verificationInfoAccess: "granted",
           proxyInfo: null,
         });
       });

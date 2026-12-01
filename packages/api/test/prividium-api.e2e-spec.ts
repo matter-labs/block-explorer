@@ -24,6 +24,7 @@ import { NestExpressApplication } from "@nestjs/platform-express";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import express from "express";
 import cookieSession from "cookie-session";
+import nock from "nock";
 
 describe("Prividium API (e2e)", () => {
   let app: INestApplication;
@@ -151,7 +152,7 @@ describe("Prividium API (e2e)", () => {
         address: mockWalletAddress,
         wallets: [mockWalletAddress],
         hasFullReadAccess: false,
-        hasAdminRead: false,
+        hasFullWriteAccess: false,
       });
       expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
         headers: { Authorization: `Bearer ${mockToken}` },
@@ -162,7 +163,7 @@ describe("Prividium API (e2e)", () => {
         address: mockWalletAddress,
         wallets: [mockWalletAddress],
         hasFullReadAccess: false,
-        hasAdminRead: false,
+        hasFullWriteAccess: false,
       });
 
       // Logout user
@@ -388,7 +389,6 @@ describe("Prividium API (e2e)", () => {
           wallets: [mockWalletAddress],
           token,
           hasFullReadAccess: true,
-          hasAdminRead: true,
           expiresAt: new Date(2100, 0, 0).toISOString(),
         });
         res.end();
@@ -530,12 +530,40 @@ describe("Prividium API (e2e)", () => {
           json: jest.fn().mockResolvedValue({ type: "user", expiresAt: new Date(2100, 0, 0).toISOString() }),
         });
       await agent.post("/auth/login").send({ token: mockToken }).expect(201);
-      fetchSpy.mockReset();
+      // The session's live roles: an ordinary user without full read access.
+      fetchSpy.mockReset().mockImplementation(async () => ({
+        status: 200,
+        json: jest.fn().mockResolvedValue({
+          roles: [{ roleName: "user" }],
+          wallets: [{ walletAddress: mockWalletAddress }],
+        }),
+      }));
     });
 
     afterEach(() => {
       fetchSpy.mockRestore();
+      nock.cleanAll();
     });
+
+    const FORBIDDEN_RESPONSE = { status: "0", message: "NOTOK", result: "Forbidden request" };
+    const VERIFIED_RESPONSE = { status: "1", message: "OK", result: "123" };
+
+    const verificationRequest = {
+      contractaddress: otherAddress,
+      sourceCode: "// SPDX-License-Identifier: UNLICENSED",
+      codeformat: "solidity-single-file",
+      contractname: "contracts/HelloWorld.sol:HelloWorld",
+      compilerversion: "0.8.17",
+      optimizationUsed: "1",
+    };
+
+    // Answers the verification request the explorer forwards to the verifier service.
+    const mockVerifier = () => {
+      const configService = app.get(ConfigService);
+      return nock(configService.get<string>("contractVerificationApiUrl"))
+        .post(`/v2/verify/${configService.get<number>("chainId")}/${otherAddress.toLowerCase()}`)
+        .reply(200, { verificationId: 123 });
+    };
 
     it.each(["/API/account/txlist", "/Api/account/txlist", "/aPi/Account/TxList"])(
       "denies %s to a session without full read access and leaks no transactions",
@@ -548,11 +576,231 @@ describe("Prividium API (e2e)", () => {
       }
     );
 
-    it("denies the lower-case api route to a session without a bearer token", async () => {
+    it("denies the lower-case api route to a session without full read access", async () => {
       const response = await agent.get(`/api/account/txlist?address=${otherAddress}`);
+
+      expect(response.status).toBe(403);
+      expect(JSON.stringify(response.body)).not.toContain(otherTxHash);
+    });
+
+    it("denies the api route without a session, bearer token or api key", async () => {
+      const response = await request(app.getHttpServer()).get(`/api/account/txlist?address=${otherAddress}`);
 
       expect(response.status).toBe(401);
       expect(JSON.stringify(response.body)).not.toContain(otherTxHash);
+    });
+
+    describe("with a session cookie", () => {
+      const profile = (systemPermissions: string[]) => ({
+        roles: [{ roleName: "role", systemPermissions }],
+        wallets: [{ walletAddress: mockWalletAddress }],
+      });
+
+      // Logs in again, then answers the session's live roles with the given permissions.
+      const loginWith = async (systemPermissions: string[]) => {
+        fetchSpy
+          .mockReset()
+          .mockResolvedValueOnce({ status: 200, json: jest.fn().mockResolvedValue(profile(systemPermissions)) })
+          .mockResolvedValueOnce({ status: 200, json: jest.fn().mockResolvedValue({ wallets: [mockWalletAddress] }) })
+          .mockResolvedValueOnce({
+            status: 200,
+            json: jest.fn().mockResolvedValue({ type: "user", expiresAt: new Date(2100, 0, 0).toISOString() }),
+          });
+        await agent.post("/auth/login").send({ token: mockToken }).expect(201);
+        fetchSpy.mockReset().mockImplementation(async () => ({
+          status: 200,
+          json: jest.fn().mockResolvedValue(profile(systemPermissions)),
+        }));
+      };
+
+      const verifyContract = (path: string, body: Record<string, string> = {}) =>
+        agent.post(path).send({ ...verificationRequest, ...body });
+
+      it.each(["full_read_access", "full_sequencer_rpc_access"])(
+        "allows read endpoints to a session with %s",
+        async (permission) => {
+          await loginWith([permission]);
+
+          const response = await agent.get(`/api/account/txlist?address=${otherAddress}&page=1&offset=10`);
+
+          expect(response.status).toBe(200);
+          expect(JSON.stringify(response.body)).toContain(otherTxHash);
+        }
+      );
+
+      it.each(["admin_read", "admin_write"])("denies read endpoints to a session with %s only", async (permission) => {
+        await loginWith([permission]);
+
+        const response = await agent.get(`/api/account/txlist?address=${otherAddress}&page=1&offset=10`);
+
+        expect(response.status).toBe(403);
+        expect(JSON.stringify(response.body)).not.toContain(otherTxHash);
+      });
+
+      it.each([
+        ["the module and action in the query", "/api?module=contract&action=verifysourcecode", {}],
+        ["the module and action in the body", "/api", { module: "contract", action: "verifysourcecode" }],
+        ["the contract route", "/api/contract/verifysourcecode", {}],
+      ])(
+        "refuses contract verification via %s to a session with full read access only",
+        async (_, path: string, body: Record<string, string>) => {
+          await loginWith(["full_read_access", "admin_read", "admin_write"]);
+
+          const verifier = mockVerifier();
+
+          const response = await verifyContract(path, body);
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+          expect(verifier.isDone()).toBe(false);
+        }
+      );
+
+      it.each([
+        ["the module and action in the query", "/api?module=contract&action=verifysourcecode", {}],
+        ["the module and action in the body", "/api", { module: "contract", action: "verifysourcecode" }],
+        ["the contract route", "/api/contract/verifysourcecode", {}],
+      ])(
+        "submits contract verification via %s for a session with full_sequencer_rpc_access",
+        async (_, path: string, body: Record<string, string>) => {
+          await loginWith(["full_sequencer_rpc_access"]);
+          const verifier = mockVerifier();
+
+          const response = await verifyContract(path, body);
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(VERIFIED_RESPONSE);
+          expect(verifier.isDone()).toBe(true);
+        }
+      );
+    });
+
+    describe("contract verification with an m2m app api key or a bearer token", () => {
+      const verifyContract = (headers: Record<string, string>) =>
+        request(app.getHttpServer())
+          .post("/api?module=contract&action=verifysourcecode")
+          .set(headers)
+          .send(verificationRequest);
+
+      const mockPermissions = (systemPermissions: string[]) =>
+        fetchSpy.mockReset().mockImplementation(async (url: URL) => ({
+          status: 200,
+          json: jest.fn().mockResolvedValue(
+            url.pathname.endsWith("/current-session")
+              ? { type: "user", expiresAt: new Date(2100, 0, 0).toISOString() }
+              : {
+                  id: "app",
+                  roles: [{ roleName: "role", systemPermissions }],
+                  wallets: [{ walletAddress: mockWalletAddress }],
+                }
+          ),
+        }));
+
+      it("refuses an m2m app with read access only", async () => {
+        mockPermissions(["full_read_access", "admin_read", "admin_write"]);
+
+        const verifier = mockVerifier();
+
+        const response = await verifyContract({ "x-api-key": "m2m-api-key" });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+        expect(verifier.isDone()).toBe(false);
+      });
+
+      it("lets an m2m app with full_sequencer_rpc_access through", async () => {
+        mockPermissions(["full_sequencer_rpc_access"]);
+
+        const verifier = mockVerifier();
+
+        const response = await verifyContract({ "x-api-key": "m2m-api-key" });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(VERIFIED_RESPONSE);
+        expect(verifier.isDone()).toBe(true);
+      });
+
+      it("refuses a bearer token with read access only", async () => {
+        mockPermissions(["full_read_access", "admin_read", "admin_write"]);
+
+        const verifier = mockVerifier();
+
+        // A token of its own: ExplorerSessionVerifier caches which application each token was issued to.
+        const response = await verifyContract({ Authorization: "Bearer verifier-token" });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+        expect(verifier.isDone()).toBe(false);
+      });
+
+      it("lets a bearer token with full_sequencer_rpc_access through", async () => {
+        mockPermissions(["full_sequencer_rpc_access"]);
+
+        const verifier = mockVerifier();
+
+        const response = await verifyContract({ Authorization: "Bearer verifier-token" });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(VERIFIED_RESPONSE);
+        expect(verifier.isDone()).toBe(true);
+      });
+
+      // As hardhat verify and forge verify-contract send it.
+      describe("with the m2m app api key as the Etherscan apikey parameter", () => {
+        const verifyWithApiKeyInQuery = () =>
+          request(app.getHttpServer())
+            .post("/api?module=contract&action=verifysourcecode&apikey=m2m-api-key")
+            .type("form")
+            .send(verificationRequest);
+
+        const verifyWithApiKeyInBody = () =>
+          request(app.getHttpServer())
+            .post("/api")
+            .type("form")
+            .send({ module: "contract", action: "verifysourcecode", apikey: "m2m-api-key", ...verificationRequest });
+
+        it.each([
+          ["query", verifyWithApiKeyInQuery],
+          ["form body", verifyWithApiKeyInBody],
+        ])("lets an m2m app with full_sequencer_rpc_access through with the key in the %s", async (_, verify) => {
+          mockPermissions(["full_sequencer_rpc_access"]);
+          const verifier = mockVerifier();
+
+          const response = await verify();
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(VERIFIED_RESPONSE);
+          expect(verifier.isDone()).toBe(true);
+          expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
+            headers: expect.objectContaining({ "x-api-key": "m2m-api-key" }),
+          });
+        });
+
+        it.each([
+          ["query", verifyWithApiKeyInQuery],
+          ["form body", verifyWithApiKeyInBody],
+        ])("refuses an m2m app with read access only with the key in the %s", async (_, verify) => {
+          mockPermissions(["full_read_access"]);
+          const verifier = mockVerifier();
+
+          const response = await verify();
+
+          expect(response.status).toBe(200);
+          expect(response.body).toEqual(FORBIDDEN_RESPONSE);
+          expect(verifier.isDone()).toBe(false);
+        });
+
+        it("lets an m2m app with read access only read with the key in the query", async () => {
+          mockPermissions(["full_read_access"]);
+
+          const response = await request(app.getHttpServer()).get(
+            `/api?module=account&action=txlist&address=${otherAddress}&page=1&offset=10&apikey=m2m-api-key`
+          );
+
+          expect(response.status).toBe(200);
+          expect(JSON.stringify(response.body)).toContain(otherTxHash);
+        });
+      });
     });
 
     it("refuses the api route when the bearer token was issued to another application", async () => {

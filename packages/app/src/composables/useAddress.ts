@@ -77,8 +77,11 @@ export type ContractVerificationInfo = {
 export type Balance = Api.Response.TokenAddress;
 export type Balances = Api.Response.Balances;
 export type Account = Api.Response.Account;
+// "denied" when the user may not view verified source code (Prividium), so it is unknown whether it is verified.
+export type VerificationInfoAccess = "granted" | "denied";
 export type Contract = Api.Response.Contract & {
   verificationInfo: null | ContractVerificationInfo;
+  verificationInfoAccess: VerificationInfoAccess;
   isEvmLike: boolean;
   proxyInfo: null | {
     implementation: {
@@ -94,9 +97,11 @@ export default (context = useContext()) => {
   const isRequestFailed = ref(false);
   const item = ref(<null | AddressItem>null);
 
-  const getContractVerificationInfo = async (address: string): Promise<ContractVerificationInfo | null> => {
+  const getContractVerificationInfo = async (
+    address: string
+  ): Promise<{ verificationInfo: ContractVerificationInfo | null; verificationInfoAccess: VerificationInfoAccess }> => {
     if (!context.currentNetwork.value.verificationApiUrl) {
-      return null;
+      return { verificationInfo: null, verificationInfoAccess: "granted" };
     }
     try {
       const { result: sourceCodeData, status } = await FetchInstance.verificationApi()<{
@@ -104,14 +109,24 @@ export default (context = useContext()) => {
         result: GetSourceCodeResponseData[];
       }>(`?module=contract&action=getsourcecode&address=${address}`);
       if (status === "0" || !sourceCodeData[0].SourceCode) {
-        return null;
+        return { verificationInfo: null, verificationInfoAccess: "granted" };
       }
-      return mapSourceCodeDataToVerificationInfo(sourceCodeData[0]);
+      return {
+        verificationInfo: mapSourceCodeDataToVerificationInfo(sourceCodeData[0]),
+        verificationInfoAccess: "granted",
+      };
     } catch (e) {
-      if (!(e instanceof FetchError) || e.response?.status !== 404) {
+      if (!(e instanceof FetchError)) {
         throw e;
       }
-      return null;
+      // Users without access to the verification API (Prividium) may not view the source code.
+      if ([401, 403].includes(e.response?.status ?? 0)) {
+        return { verificationInfo: null, verificationInfoAccess: "denied" };
+      }
+      if (e.response?.status === 404) {
+        return { verificationInfo: null, verificationInfoAccess: "granted" };
+      }
+      throw e;
     }
   };
 
@@ -159,11 +174,11 @@ export default (context = useContext()) => {
       if (!implementationAddress) {
         return null;
       }
-      const implementationVerificationInfo = await getContractVerificationInfo(implementationAddress);
+      const { verificationInfo } = await getContractVerificationInfo(implementationAddress);
       return {
         implementation: {
           address: implementationAddress,
-          verificationInfo: implementationVerificationInfo,
+          verificationInfo,
         },
       };
     } catch (e) {
@@ -180,13 +195,14 @@ export default (context = useContext()) => {
       if (response.type === "account") {
         item.value = response;
       } else if (response.type === "contract") {
-        const [verificationInfo, proxyInfo] = await Promise.all([
+        const [{ verificationInfo, verificationInfoAccess }, proxyInfo] = await Promise.all([
           getContractVerificationInfo(response.address),
           getContractProxyInfo(response.address),
         ]);
         item.value = {
           ...response,
           verificationInfo,
+          verificationInfoAccess,
           proxyInfo,
         };
       }

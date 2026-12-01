@@ -437,6 +437,7 @@
             "areYouAnOwner": "Are you owner of this smart-contract?",
             "verifyAndPublishToday": "Verify and Publish your contract source code today!\nThis contract was created by the contract code at ",
             "verifyButton": "Verify Smart Contract",
+            "noSourceCodeAccess": "You don't have permission to view this contract's source code",
             "readWriteMissingMessage": "This contract does not have Read/Write functions for interaction",
             "writeMissingMessage": "This contract does not have Write functions for interaction",
             "readMissingMessage": "This contract does not have Read functions for interaction",
@@ -641,6 +642,7 @@
         "verified": {
             "title": "Contract verified!",
             "underline": "Anyone on {link} could check it’s code and interact with it",
+            "underlinePrividium": "Users with full read access on {link} can now view its code",
             "blockExplorer": "block explorer",
             "back": "Back to Contract"
         },

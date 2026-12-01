@@ -7,7 +7,7 @@ declare global {
       address?: string;
       wallets?: string[];
       hasFullReadAccess?: boolean;
-      hasAdminRead?: boolean;
+      hasFullWriteAccess?: boolean;
       expiresAt?: string;
       audienceChecked?: boolean;
     }

@@ -32,6 +32,12 @@ const isAuthFailure = (err: unknown) =>
 
 let prividiumAuth: PrividiumAuth | null = null;
 
+// Settles once the app knows whether the user is logged in, so route guards don't take a session that is
+// still loading for a logged out user, e.g. when a protected page is opened directly.
+let markSessionLoaded: () => void;
+const sessionLoaded = new Promise<void>((resolve) => (markSessionLoaded = resolve));
+export const waitForSession = () => sessionLoaded;
+
 export default (context: Context, _logger = defaultLogger): UseLogin => {
   const router = useRouter();
 
@@ -53,17 +59,25 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
 
   const initializeLogin = async () => {
     try {
+      await loadSession();
+    } finally {
+      markSessionLoaded();
+    }
+  };
+
+  const loadSession = async () => {
+    try {
       const response = await FetchInstance.api(context)<{
         address: string | null;
         wallets: string[];
         hasFullReadAccess: boolean;
-        hasAdminRead: boolean;
+        hasFullWriteAccess: boolean;
       }>("/auth/me");
       context.user.value = {
         address: response.address,
         wallets: response.wallets,
         hasFullReadAccess: response.hasFullReadAccess,
-        hasAdminRead: response.hasAdminRead,
+        hasFullWriteAccess: response.hasFullWriteAccess ?? false,
         loggedIn: true,
       };
     } catch (err) {
@@ -103,7 +117,7 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
           address: string | null;
           wallets: string[];
           hasFullReadAccess: boolean;
-          hasAdminRead: boolean;
+          hasFullWriteAccess: boolean;
         }>("/auth/login", {
           method: "POST",
           body: { token: result.token },
@@ -112,7 +126,7 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
           address: response.address,
           wallets: response.wallets,
           hasFullReadAccess: response.hasFullReadAccess,
-          hasAdminRead: response.hasAdminRead,
+          hasFullWriteAccess: response.hasFullWriteAccess ?? false,
           loggedIn: true,
         };
       }
@@ -123,6 +137,8 @@ export default (context: Context, _logger = defaultLogger): UseLogin => {
       throw err;
     } finally {
       state.isLoginPending = false;
+      // The callback route skips initializeLogin, the session is known once the token is exchanged.
+      markSessionLoaded();
     }
   };
 

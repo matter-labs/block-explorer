@@ -24,8 +24,8 @@ You need to have a running Worker database, for instructions on how to run the w
   - `DATABASE_REPLICA_URL_<<replica_index>>`
   - `DATABASE_CONNECTION_IDLE_TIMEOUT_MS`
   - `DATABASE_CONNECTION_POOL_SIZE`
-- Set `CONTRACT_VERIFICATION_API_URL` to your verification API URL. For ZKsync Era testnet use `https://zksync2-testnet-explorer.zksync.dev`. For ZKsync Era mainnet - `https://zksync2-mainnet-explorer.zksync.io`.
-- Set `CHAIN_ID` to your chain id.
+- Set `CONTRACT_VERIFICATION_API_URL` to the URL of a [Sourcify](https://docs.sourcify.dev/docs/api/) compatible contract verification service. The contract endpoints of `/api` (`verifysourcecode`, `checkverifystatus`, `getsourcecode`, `getabi`) forward to its `/v2` API.
+- Set `CHAIN_ID` to your chain id. The verification service identifies contracts by chain id and address.
 
 ## Custom base token configuration
 For networks with a custom base token, there are a number of environment variables used to configure custom base and ETH tokens:
@@ -81,6 +81,20 @@ For networks with a custom base token, there are a number of environment variabl
 - `ETH_TOKEN_LIQUIDITY` - optional, example: `20000`
 - `ETH_TOKEN_ICON_URL` - optional, default (ETH icon) is: `https://assets.coingecko.com/coins/images/279/large/ethereum.png?1698873266`
 - `ETH_TOKEN_USDPRICE` - optional, example: `3300.30`.
+
+## Contract verification in Prividium
+
+In Prividium mode the explorer verifies contracts through this API:
+- Set `CONTRACT_VERIFICATION_API_URL` and `CHAIN_ID` as described above.
+- In the app's network config (`config.js` or `<appEnvironment>.config.json`), set `verificationApiUrl` to this API's `/api` URL, e.g. `https://block-explorer-api.example.com/api`. The app calls it with the user's session cookie.
+
+Access depends on zone-level permissions:
+- Viewing verified source code and ABIs (`getsourcecode`, `getabi`) requires full read access: `full_read_access` or `full_sequencer_rpc_access`.
+- Submitting a verification (`verifysourcecode`) requires `full_sequencer_rpc_access`. The app only shows the contract verification page and button to such users.
+
+Etherscan-compatible tools authenticate with an M2M app API key, sent as the `x-api-key` header or the `apikey` parameter. The permissions API only accepts the key from the M2M app's whitelisted IPs. For example:
+- hardhat: set `etherscan.customChains[].urls.apiURL` to this API's `/api` URL and `etherscan.apiKey` to the M2M app API key.
+- foundry: `forge verify-contract <address> <contract> --verifier custom --verifier-url "<api url>/api?apikey=<m2m app api key>"`. Forge sends neither `--verifier-api-key` (with `--verifier custom`) nor `--etherscan-api-key` (with `--verifier etherscan`, which only works for chains it knows) to a custom URL, so the key has to be part of the URL. Keep in mind that proxies in front of the API may log it.
 
 ## Running the app
 
