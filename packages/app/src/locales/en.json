@@ -642,6 +642,7 @@
         "verified": {
             "title": "Contract verified!",
             "underline": "Anyone on {link} could check it’s code and interact with it",
+            "underlinePrividium": "Users with full read access on {link} can now view its code",
             "blockExplorer": "block explorer",
             "back": "Back to Contract"
         },

@@ -4,7 +4,7 @@
       <CheckIcon class="h-6 w-6 text-white" />
     </div>
     <h2 class="content-title">{{ t("contractVerification.verified.title") }}</h2>
-    <i18n-t scope="global" keypath="contractVerification.verified.underline" tag="p">
+    <i18n-t scope="global" :keypath="underlineKeypath" tag="p">
       <template #link>
         <AddressLink :address="contractAddress" class="block-explorer-link">
           {{ t("contractVerification.verified.blockExplorer") }}
@@ -28,6 +28,8 @@ import AddressLink from "@/components/AddressLink.vue";
 import ContentCard from "@/components/ContentCard.vue";
 import Button from "@/components/common/Button.vue";
 
+import useRuntimeConfig from "@/composables/useRuntimeConfig";
+
 import type { Address } from "@/types";
 import type { PropType } from "vue";
 
@@ -39,6 +41,12 @@ defineProps({
 });
 
 const { t } = useI18n();
+
+// In Prividium only users with full read access can see verified source code.
+const underlineKeypath =
+  useRuntimeConfig().appEnvironment === "prividium"
+    ? "contractVerification.verified.underlinePrividium"
+    : "contractVerification.verified.underline";
 </script>
 
 <style lang="scss" scoped>
