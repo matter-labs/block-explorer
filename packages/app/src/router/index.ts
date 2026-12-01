@@ -4,6 +4,7 @@ import { createAppHistory } from "./history";
 import routes from "./routes";
 
 import useContext from "@/composables/useContext";
+import { waitForSession } from "@/composables/useLogin";
 import useRuntimeConfig from "@/composables/useRuntimeConfig";
 
 import { appBase } from "@/utils/appBase";
@@ -15,12 +16,15 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const runtimeConfig = useRuntimeConfig();
   const isPrividium = runtimeConfig.appEnvironment === "prividium";
 
   if (isPrividium && to.meta.requiresFullWriteAccess) {
     const { user } = useContext();
+    if (!user.value.loggedIn) {
+      await waitForSession();
+    }
     const hasFullWriteAccess = user.value.loggedIn && user.value.hasFullWriteAccess;
     if (!hasFullWriteAccess) {
       return { name: "not-authorized" };
