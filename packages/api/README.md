@@ -94,7 +94,7 @@ Access depends on zone-level permissions:
 
 Etherscan-compatible tools authenticate with an M2M app API key, sent as the `x-api-key` header or the `apikey` parameter. The permissions API only accepts the key from the M2M app's whitelisted IPs. For example:
 - hardhat: set `etherscan.customChains[].urls.apiURL` to this API's `/api` URL and `etherscan.apiKey` to the M2M app API key.
-- foundry: `forge verify-contract <address> <contract> --verifier etherscan --verifier-url <api url>/api --etherscan-api-key <m2m app api key>`.
+- foundry: `forge verify-contract <address> <contract> --verifier custom --verifier-url "<api url>/api?apikey=<m2m app api key>"`. Forge sends neither `--verifier-api-key` (with `--verifier custom`) nor `--etherscan-api-key` (with `--verifier etherscan`, which only works for chains it knows) to a custom URL, so the key has to be part of the URL. Keep in mind that proxies in front of the API may log it.
 
 ## Running the app
 
