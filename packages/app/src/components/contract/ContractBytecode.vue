@@ -1,6 +1,9 @@
 <template>
   <div class="contract-bytecode-container">
-    <div class="verified-contract-container" v-if="!contract.verificationInfo">
+    <div class="verified-contract-container" v-if="contract.verificationAccess === 'denied'">
+      <div class="title">{{ t("contract.bytecode.noSourceCodeAccess") }}</div>
+    </div>
+    <div class="verified-contract-container" v-else-if="!contract.verificationInfo && canVerifyContracts">
       <div>
         <div class="title">{{ t("contract.bytecode.areYouAnOwner") }}</div>
         <div class="description">
@@ -12,7 +15,7 @@
         <VerificationButton :address="contract.address" />
       </div>
     </div>
-    <div v-else class="functions-contract-container">
+    <div v-else-if="contract.verificationInfo" class="functions-contract-container">
       <CompilationInfo :contract="contract" />
     </div>
     <div class="source-blocks-container">
@@ -49,6 +52,8 @@ import CodeBlock from "@/components/contract/CodeBlock.vue";
 import CompilationInfo from "@/components/contract/CompilationInfo.vue";
 import VerificationButton from "@/components/contract/VerificationButton.vue";
 
+import useCanVerifyContracts from "@/composables/useCanVerifyContracts";
+
 import type { Contract } from "@/composables/useAddress";
 import type { PropType } from "vue";
 
@@ -61,6 +66,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const canVerifyContracts = useCanVerifyContracts();
 
 const settings = computed(() =>
   JSON.stringify(props.contract?.verificationInfo?.compilation.compilerSettings, null, 2)

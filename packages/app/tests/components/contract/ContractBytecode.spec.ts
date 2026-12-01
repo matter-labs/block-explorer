@@ -1,6 +1,7 @@
+import { ref } from "vue";
 import { createI18n } from "vue-i18n";
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mount, RouterLinkStub } from "@vue/test-utils";
 
@@ -13,6 +14,11 @@ import type { Contract } from "@/composables/useAddress";
 
 import $testId from "@/plugins/testId";
 
+const canVerifyContracts = ref(true);
+vi.mock("@/composables/useCanVerifyContracts", () => ({
+  default: () => canVerifyContracts,
+}));
+
 const contract: Contract = {
   type: "contract",
   address: "0x9c85ac2d94a722e56027db3db728005b29059fc9",
@@ -22,6 +28,7 @@ const contract: Contract = {
   creatorTxHash: "0xcdab4a39d32a15bafb0b992da1dff8a4b782be450be63c8a64c955758370574f",
   createdInBlockNumber: 142622,
   isEvmLike: false,
+  verificationAccess: "granted",
   verificationInfo: {
     abi: [
       {
@@ -84,6 +91,23 @@ describe("ContractBytecode", () => {
       en: enUS,
     },
   });
+
+  beforeEach(() => {
+    canVerifyContracts.value = true;
+  });
+
+  const mountWith = (overrides: Partial<Contract>) =>
+    mount(ContractBytecode, {
+      global: {
+        plugins: [i18n, $testId],
+        stubs: {
+          RouterLink: RouterLinkStub,
+        },
+      },
+      props: {
+        contract: { ...contract, ...overrides } as Contract,
+      },
+    });
 
   it("renders component based on input values", () => {
     const wrapper = mount(ContractBytecode, {
@@ -197,6 +221,28 @@ describe("ContractBytecode", () => {
     const routerArray = wrapper.find(".contract-link-container").findAllComponents(RouterLinkStub);
     expect(routerArray[0].props().to.name).toBe("contract-verification");
     expect(routerArray[0].props().to.query.address).toBe(contract.address);
+    wrapper.unmount();
+  });
+
+  it("doesn't offer verification of an unverified contract to users who can't verify contracts", () => {
+    canVerifyContracts.value = false;
+
+    const wrapper = mountWith({ verificationInfo: null });
+
+    expect(wrapper.find(".verified-contract-container").exists()).toBe(false);
+    expect(wrapper.findAllComponents(RouterLinkStub).length).toBe(0);
+    expect(wrapper.find(".bytecode").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("tells users who may not view the source code so, instead of offering verification", () => {
+    const wrapper = mountWith({ verificationInfo: null, verificationAccess: "denied" });
+
+    expect(wrapper.find(".verified-contract-container").text()).toBe(
+      "You don't have permission to view this contract's source code"
+    );
+    expect(wrapper.findAllComponents(RouterLinkStub).length).toBe(0);
+    expect(wrapper.find(".bytecode").exists()).toBe(true);
     wrapper.unmount();
   });
 });

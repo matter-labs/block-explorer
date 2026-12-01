@@ -1,5 +1,6 @@
 <template>
   <Button
+    v-if="canVerifyContracts"
     class="contract-verification-link"
     :data-testid="$testId.contractVerificationButton"
     tag="RouterLink"
@@ -14,6 +15,8 @@ import { useI18n } from "vue-i18n";
 
 import Button from "@/components/common/Button.vue";
 
+import useCanVerifyContracts from "@/composables/useCanVerifyContracts";
+
 defineProps({
   address: {
     type: String,
@@ -22,6 +25,7 @@ defineProps({
 });
 
 const { t } = useI18n();
+const canVerifyContracts = useCanVerifyContracts();
 </script>
 
 <style>

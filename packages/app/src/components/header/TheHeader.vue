@@ -160,6 +160,7 @@ import ZkSync from "@/components/icons/ZkSync.vue";
 import ZkSyncArrowsLogo from "@/components/icons/ZkSyncArrowsLogo.vue";
 import ZkSyncEra from "@/components/icons/ZkSyncEra.vue";
 
+import useCanVerifyContracts from "@/composables/useCanVerifyContracts";
 import useContext from "@/composables/useContext";
 import useLocalization from "@/composables/useLocalization";
 import useRuntimeConfig from "@/composables/useRuntimeConfig";
@@ -175,8 +176,7 @@ const runtimeConfig = useRuntimeConfig();
 const isPrividium = runtimeConfig.appEnvironment === "prividium";
 const hasFullReadAccess = computed(() => user.value.loggedIn && user.value.hasFullReadAccess);
 const showAdminLinks = computed(() => !isPrividium || hasFullReadAccess.value);
-const hasFullWriteAccess = computed(() => user.value.loggedIn && user.value.hasFullWriteAccess);
-const showContractVerificationLink = computed(() => !isPrividium || hasFullWriteAccess.value);
+const showContractVerificationLink = useCanVerifyContracts();
 
 const navigation = computed(() =>
   runtimeConfig.links.docsUrl
