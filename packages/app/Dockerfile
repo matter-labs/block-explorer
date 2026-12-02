@@ -75,6 +75,7 @@ CMD set -e; \
     ASSET_TARGET="${APP_BASE%/}/"; \
   fi; \
   envsubst '$PORT $CSP_HEADER $CSP_REPORT_ONLY' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf; \
-  envsubst '$APP_BASE $STATIC_ASSETS_URL $STATIC_ASSETS_VERSIONED $VITE_VERSION $VITE_BRAND_NAME $VITE_OG_IMAGE_URL $VITE_ALT_FAVICON_IMAGE_TYPE $VITE_ALT_FAVICON_IMAGE_URL $VITE_FAVICON_IMAGE_TYPE $VITE_FAVICON_IMAGE_URL' < /usr/share/nginx/html/index.html.tpl > /usr/share/nginx/html/index.html; \
+  envsubst '$APP_BASE $STATIC_ASSETS_URL $STATIC_ASSETS_VERSIONED $VITE_VERSION $VITE_BRAND_NAME $VITE_OG_IMAGE_URL $VITE_ALT_FAVICON_IMAGE_TYPE $VITE_ALT_FAVICON_IMAGE_URL $VITE_FAVICON_IMAGE_TYPE $VITE_FAVICON_IMAGE_URL $VITE_APPLE_TOUCH_ICON_URL' < /usr/share/nginx/html/index.html.tpl > /usr/share/nginx/html/index.html; \
+  sed -i "/rel=\"apple-touch-icon\" href=''/d" /usr/share/nginx/html/index.html; \
   sed -i "s#/__ASSET_BASE__/#$ASSET_TARGET#g" /usr/share/nginx/html/index.html; \
   exec nginx -g 'daemon off;'

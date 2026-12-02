@@ -4,6 +4,10 @@ import vue from "@vitejs/plugin-vue";
 import MagicString from "magic-string";
 import { fileURLToPath, URL } from "url";
 
+// There is no default home-screen icon, so with VITE_APPLE_TOUCH_ICON_URL unset the tag renders with an
+// empty href and is dropped. The Dockerfile drops it the same way after envsubst at container start.
+const EMPTY_APPLE_TOUCH_ICON_TAG = /^[ \t]*<link rel="apple-touch-icon" href='' \/>\r?\n/m;
+
 // https://vitejs.dev/config/
 export default defineConfig(({ command }) => ({
   // Every build bakes the sentinel base, so the bundle is byte-identical for Docker and regular builds
@@ -86,10 +90,12 @@ export default defineConfig(({ command }) => ({
         // Non-Docker: resolve the templates now and point the sentinel asset URLs at the
         // serving base — the CDN origin if STATIC_ASSETS_URL is set at build time, else the app base
         // The JS is untouched — it reads window.__ASSETS_BASE__.
-        return replaceEnvVariables(html).replace(
-          /\/__ASSET_BASE__\//g,
-          (process.env.STATIC_ASSETS_URL || process.env.APP_BASE || "/").replace(/\/?$/, "/")
-        );
+        return replaceEnvVariables(html)
+          .replace(EMPTY_APPLE_TOUCH_ICON_TAG, "")
+          .replace(
+            /\/__ASSET_BASE__\//g,
+            (process.env.STATIC_ASSETS_URL || process.env.APP_BASE || "/").replace(/\/?$/, "/")
+          );
       },
     },
     {
