@@ -19,7 +19,8 @@ export class RpcController {
   @Header("Content-Type", "application/json")
   @ApiOkResponse({ description: "JSON-RPC response returned by the permissions API" })
   public async proxy(@Body() body: unknown, @User() user: UserParam): Promise<unknown> {
-    if (!user) {
+    // AuthMiddleware keeps M2M app API keys off this route, they have no token to forward anyway.
+    if (user?.type !== "session") {
       throw new UnauthorizedException({ message: "Unauthorized request" });
     }
 

@@ -33,6 +33,7 @@ describe("FullWriteAccessGuard", () => {
 
   it("allows a marked handler to callers with full write access", () => {
     const context = buildContext(TestController.prototype.write, {
+      type: "m2mApp",
       hasFullReadAccess: true,
       hasFullWriteAccess: true,
     });
@@ -41,6 +42,7 @@ describe("FullWriteAccessGuard", () => {
 
   it("forbids a marked handler to callers with full read access only", () => {
     const context = buildContext(TestController.prototype.write, {
+      type: "m2mApp",
       hasFullReadAccess: true,
       hasFullWriteAccess: false,
     });

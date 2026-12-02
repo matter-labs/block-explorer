@@ -675,6 +675,70 @@ describe("Prividium API (e2e)", () => {
       );
     });
 
+    describe("BFF routes with an m2m app api key", () => {
+      const bffGet = (path: string) => request(app.getHttpServer()).get(path).set("x-api-key", "m2m-api-key");
+
+      const mockM2mApp = (systemPermissions: string[]) =>
+        fetchSpy.mockReset().mockImplementation(async () => ({
+          status: 200,
+          json: jest.fn().mockResolvedValue({ id: "app", roles: [{ roleName: "role", systemPermissions }] }),
+        }));
+
+      it("returns any transaction to an m2m app with full read access", async () => {
+        mockM2mApp(["full_read_access"]);
+
+        const response = await bffGet(`/transactions/${otherTxHash}`);
+
+        expect(response.status).toBe(200);
+        expect(response.body.hash).toBe(otherTxHash);
+        expect(fetchSpy).toHaveBeenCalledWith(
+          new URL("/api/m2m-app-queries/me", app.get(ConfigService).get("prividium.permissionsApiUrl")),
+          expect.objectContaining({ headers: expect.objectContaining({ "x-api-key": "m2m-api-key" }) })
+        );
+      });
+
+      it("shows an m2m app without full read access only what a user without wallets sees", async () => {
+        mockM2mApp(["contract_deployment"]);
+
+        const detail = await bffGet(`/transactions/${otherTxHash}`);
+        const list = await bffGet(`/transactions?address=${otherAddress}`);
+
+        expect(detail.status).toBe(404);
+        expect(list.status).toBe(200);
+        expect(list.body.items).toEqual([]);
+        expect(JSON.stringify([detail.body, list.body])).not.toContain(otherTxHash);
+      });
+
+      it("serves stats to an m2m app without any permissions", async () => {
+        mockM2mApp([]);
+
+        const response = await bffGet("/stats");
+
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual(expect.objectContaining({ totalTransactions: expect.any(Number) }));
+      });
+
+      it("refuses an api key the permissions API rejects", async () => {
+        fetchSpy.mockReset().mockResolvedValue({ status: 401, json: jest.fn() });
+
+        const response = await bffGet("/stats");
+
+        expect(response.status).toBe(401);
+      });
+
+      it("does not accept the api key on the RPC proxy", async () => {
+        mockM2mApp(["full_sequencer_rpc_access"]);
+
+        const response = await request(app.getHttpServer())
+          .post("/rpc")
+          .set("x-api-key", "m2m-api-key")
+          .send({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] });
+
+        expect(response.status).toBe(401);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
+    });
+
     describe("contract verification with an m2m app api key or a bearer token", () => {
       const verifyContract = (headers: Record<string, string>) =>
         request(app.getHttpServer())

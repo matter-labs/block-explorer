@@ -20,12 +20,19 @@ function throwUpstreamError(): never {
 }
 
 const API_ROUTES_ROOT_PATH = "/api";
+// BFF routes tied to the explorer session: /auth manages it and the RPC proxy forwards its token,
+// so they do not accept M2M app API keys.
+const SESSION_ONLY_ROUTES_ROOT_PATHS = ["/auth", "/rpc"];
 
 // Express routes case-insensitively, so `/API/...` hits the `/api/...` handler — classify it the same way.
-export const isApiRoutePathname = (pathname: string): boolean => {
+const isUnderRootPath = (pathname: string, rootPath: string): boolean => {
   const normalized = pathname.toLowerCase();
-  return normalized === API_ROUTES_ROOT_PATH || normalized.startsWith(`${API_ROUTES_ROOT_PATH}/`);
+  return normalized === rootPath || normalized.startsWith(`${rootPath}/`);
 };
+
+export const isApiRoutePathname = (pathname: string): boolean => isUnderRootPath(pathname, API_ROUTES_ROOT_PATH);
+
+const isApiKey = (key: unknown): key is string => typeof key === "string" && key !== "";
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
@@ -40,14 +47,23 @@ export class AuthMiddleware implements NestMiddleware {
     }
 
     if (isApiRoutePathname(pathname)) {
-      const { hasFullReadAccess, hasFullWriteAccess } = await this.authenticateApiRequest(req, pathname);
+      const { type, hasFullReadAccess, hasFullWriteAccess } = await this.authenticateApiRequest(req, pathname);
       if (!hasFullReadAccess) {
         // Only users/m2m apps with full read access can use the API for now
         throw new ForbiddenException({ message: "Forbidden request" });
       }
       // Read access is enough here. Handlers marked with @RequiresFullWriteAccess() also need write access,
       // which FullWriteAccessGuard checks against req.identity after routing.
-      req.identity = { hasFullReadAccess, hasFullWriteAccess };
+      req.identity = { type, hasFullReadAccess, hasFullWriteAccess };
+      next();
+      return;
+    }
+
+    // An M2M app gets the same BFF access as a signed-in user without wallets: public data, or everything with full
+    // read access. Controllers apply that through the @User() it is given (see userFactory).
+    const apiKey = req.headers["x-api-key"];
+    if (isApiKey(apiKey) && !SESSION_ONLY_ROUTES_ROOT_PATHS.some((root) => isUnderRootPath(pathname, root))) {
+      req.identity = await this.fetchM2mAppPermissions(apiKey, req.ip);
       next();
       return;
     }
@@ -61,12 +77,10 @@ export class AuthMiddleware implements NestMiddleware {
   // parameter, in the query or in the form body.
   private async authenticateApiRequest(req: Request, pathname: string) {
     const token = req.headers.authorization?.split(" ")[1];
-    const apiKey = [req.headers["x-api-key"], req.query?.apikey, req.body?.apikey].find(
-      (key): key is string => typeof key === "string" && key !== ""
-    );
+    const apiKey = [req.headers["x-api-key"], req.query?.apikey, req.body?.apikey].find(isApiKey);
     if (token) {
       const addUserRolesPipe = new AddUserRolesPipe(this.configService);
-      const user = await addUserRolesPipe.transform({ address: "", wallets: [], token });
+      const user = await addUserRolesPipe.transform({ type: "session", address: "", wallets: [], token });
       await this.assertExplorerSession(token);
       return user;
     }
@@ -85,6 +99,7 @@ export class AuthMiddleware implements NestMiddleware {
     const addUserRolesPipe = new AddUserRolesPipe(this.configService);
     try {
       return await addUserRolesPipe.transform({
+        type: "session",
         address: req.session.address,
         wallets: req.session.wallets,
         token: req.session.token,
@@ -153,7 +168,7 @@ export class AuthMiddleware implements NestMiddleware {
       throwUpstreamError();
     }
     try {
-      return parseUserProfile(await response.json());
+      return { type: "m2mApp" as const, ...parseUserProfile(await response.json()) };
     } catch {
       return throwUpstreamError();
     }

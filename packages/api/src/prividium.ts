@@ -108,6 +108,7 @@ export function applySwaggerAuthMiddleware(
     const addUserRolesPipe = new AddUserRolesPipe(configService);
     try {
       const userWithRoles = await addUserRolesPipe.transform({
+        type: "session",
         address: req.session.address,
         wallets: req.session.wallets ?? [req.session.address],
         token: req.session.token,

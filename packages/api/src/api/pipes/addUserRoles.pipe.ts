@@ -1,14 +1,9 @@
 import { PipeTransform, Injectable, BadGatewayException } from "@nestjs/common";
-import { UserParam } from "../../user/user.decorator";
+import { Permissions, UserParam } from "../../user/user.decorator";
 import { ConfigService } from "@nestjs/config";
 import { z } from "zod";
 import { PrividiumApiError } from "../../errors/prividiumApiError";
 import { NO_WALLET_VIEWER } from "../../common/constants";
-
-type Permissions = {
-  hasFullReadAccess: boolean;
-  hasFullWriteAccess: boolean;
-};
 
 export type UserWithPermissions = UserParam & Permissions;
 
@@ -54,6 +49,10 @@ export class AddUserRolesPipe implements PipeTransform<UserParam | null, Promise
 
   async transform(value: UserParam | null): Promise<UserWithPermissions | null> {
     if (value === null) return null;
+    // An M2M app user already carries the permissions AuthMiddleware fetched for its API key.
+    if (value.type === "m2mApp") {
+      return value;
+    }
 
     const response = await fetch(new URL("/api/profiles/me", this.config.get("prividium.permissionsApiUrl")), {
       headers: { Authorization: `Bearer ${value.token}` },
