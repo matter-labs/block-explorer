@@ -943,6 +943,7 @@ describe("Prividium API (e2e)", () => {
           expect(verifier.isDone()).toBe(true);
           expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
             headers: expect.objectContaining({ "x-api-key": "m2m-api-key" }),
+            signal: expect.any(AbortSignal),
           });
         });
 
