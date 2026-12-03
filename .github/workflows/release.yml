@@ -54,7 +54,7 @@ jobs:
 
   deployBackendToStaging:
     name: Deploy Block Explorer backend to staging
-    runs-on: [matterlabs-ci-runner]
+    runs-on: matterlabs-release-builder
     permissions:
       contents: read
       packages: write
@@ -162,9 +162,14 @@ jobs:
           cache-to: type=gha,mode=max,scope=app
           cache-from: type=gha,scope=app
 
+      # The release runner has no root access, so install into the runner user's site-packages.
       - name: Install AWS CLI
         if: ${{ env.STATIC_ASSETS_UPLOAD_FOLDER != '' }}
-        run: command -v aws >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends awscli; }
+        run: |
+          if ! command -v aws >/dev/null; then
+            python3 -m pip install --user --no-cache-dir 'awscli==1.46.3'
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
 
       # Extract the built static assets (JS/CSS + /images) from the loaded image and upload to R2, so
       # they are byte-identical to what the published image's index.html references.
