@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import { UnauthorizedException } from "@nestjs/common";
 import { RpcController } from "./rpc.controller";
 import { PrividiumApiError } from "../errors/prividiumApiError";
+import { NO_WALLET_VIEWER } from "../common/constants";
+import { M2mAppUser, SessionUser } from "../user/user.decorator";
 
 describe("RpcController", () => {
   let controller: RpcController;
@@ -12,7 +14,7 @@ describe("RpcController", () => {
   const configServiceValues = {
     "prividium.permissionsApiUrl": "https://permissions-api.example.com",
   };
-  const user = { address: "0x01", wallets: ["0x01"], token: "token1" };
+  const user: SessionUser = { type: "session", address: "0x01", wallets: ["0x01"], token: "token1" };
   const body = { jsonrpc: "2.0", id: 1, method: "eth_call", params: [] };
 
   beforeEach(() => {
@@ -47,6 +49,18 @@ describe("RpcController", () => {
 
   it("rejects requests without a session", async () => {
     await expect(controller.proxy(body, null)).rejects.toThrowError(UnauthorizedException);
+    expect(fetchSpy).not.toBeCalled();
+  });
+
+  it("rejects m2m apps, which have no token to forward", async () => {
+    const m2mAppUser: M2mAppUser = {
+      type: "m2mApp",
+      address: NO_WALLET_VIEWER,
+      wallets: [],
+      hasFullReadAccess: true,
+      hasFullWriteAccess: true,
+    };
+    await expect(controller.proxy(body, m2mAppUser)).rejects.toThrowError(UnauthorizedException);
     expect(fetchSpy).not.toBeCalled();
   });
 

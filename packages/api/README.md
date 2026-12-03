@@ -96,6 +96,16 @@ Etherscan-compatible tools authenticate with an M2M app API key, sent as the `x-
 - hardhat: set `etherscan.customChains[].urls.apiURL` to this API's `/api` URL and `etherscan.apiKey` to the M2M app API key.
 - foundry: `forge verify-contract <address> <contract> --verifier custom --verifier-url "<api url>/api?apikey=<m2m app api key>"`. Forge sends neither `--verifier-api-key` (with `--verifier custom`) nor `--etherscan-api-key` (with `--verifier etherscan`, which only works for chains it knows) to a custom URL, so the key has to be part of the URL. Keep in mind that proxies in front of the API may log it.
 
+## BFF access with an M2M app API key in Prividium
+
+Besides the explorer app's session cookie, the BFF endpoints (`/transactions`, `/address`, `/blocks`, `/tokens`, `/stats`, ...) accept an M2M app API key in the `x-api-key` header. As with the `/api` routes, the permissions API only accepts the key from the M2M app's whitelisted IPs.
+
+An M2M app gets the same access as a signed-in user without wallets:
+- With full read access (`full_read_access` or `full_sequencer_rpc_access`) it sees all data.
+- Without it, it sees what a signed-in user without wallets sees: endpoints that do not filter by user (such as `/stats`, `/blocks`, `/tokens`) in full, and no private transactions, transfers or logs.
+
+`/rpc` and `/auth/*` act on the explorer session, so they don't accept an API key.
+
 ## Running the app
 
 ```bash

@@ -2,6 +2,7 @@ import { ExecutionContext } from "@nestjs/common";
 import { mock } from "jest-mock-extended";
 import { Request } from "express";
 import { userFactory } from "./user.decorator";
+import { NO_WALLET_VIEWER } from "../common/constants";
 
 describe("User Decorator", () => {
   let mockExecutionContext: ExecutionContext;
@@ -9,6 +10,8 @@ describe("User Decorator", () => {
 
   beforeEach(() => {
     mockRequest = mock<Request>();
+    // A deep mock answers every property, while AuthMiddleware sets this only on some requests.
+    mockRequest.identity = undefined;
     mockExecutionContext = mock<ExecutionContext>({
       switchToHttp: jest.fn().mockReturnValue({
         getRequest: jest.fn().mockReturnValue(mockRequest),
@@ -24,6 +27,7 @@ describe("User Decorator", () => {
     };
     const result = userFactory(mockExecutionContext);
     expect(result).toEqual({
+      type: "session",
       address: mockRequest.session.address,
       wallets: mockRequest.session.wallets,
       token: "jwt-token",
@@ -53,6 +57,39 @@ describe("User Decorator", () => {
     };
     const result = userFactory(mockExecutionContext);
     expect(result).toBeNull();
+  });
+
+  it("returns a wallet-less user carrying the m2m app permissions for an m2m app request", () => {
+    mockRequest.identity = { type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: false };
+    const result = userFactory(mockExecutionContext);
+    expect(result).toEqual({
+      type: "m2mApp",
+      address: NO_WALLET_VIEWER,
+      wallets: [],
+      hasFullReadAccess: true,
+      hasFullWriteAccess: false,
+    });
+  });
+
+  it("prefers the m2m app over a session cookie, like AuthMiddleware", () => {
+    mockRequest.identity = { type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: false };
+    mockRequest.session = {
+      address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      token: "jwt-token",
+    };
+    const result = userFactory(mockExecutionContext);
+    expect(result).toEqual(expect.objectContaining({ type: "m2mApp", address: NO_WALLET_VIEWER, wallets: [] }));
+    expect(result).not.toHaveProperty("token");
+  });
+
+  it("returns the session user when AuthMiddleware identified a user", () => {
+    mockRequest.identity = { type: "session", hasFullReadAccess: true, hasFullWriteAccess: false };
+    mockRequest.session = {
+      address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      token: "jwt-token",
+    };
+    const result = userFactory(mockExecutionContext);
+    expect(result).toEqual(expect.objectContaining({ type: "session", token: "jwt-token" }));
   });
 
   it("returns null when request session is undefined", () => {

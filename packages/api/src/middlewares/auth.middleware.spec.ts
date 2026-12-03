@@ -327,6 +327,7 @@ describe("AuthMiddleware", () => {
       expect(verifier.verify).not.toHaveBeenCalled();
       expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
         headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -367,6 +368,11 @@ describe("AuthMiddleware", () => {
         () => fetchSpy.mockResolvedValueOnce({ status: 200, json: jest.fn().mockRejectedValue(new Error()) }),
       ],
       ["is unreachable", () => fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"))],
+      [
+        "times out",
+        () =>
+          fetchSpy.mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+      ],
     ])("throws BadGatewayException when the permissions API %s", async (_, mockResponse) => {
       mockResponse();
       const middleware = buildMiddleware();
@@ -399,6 +405,7 @@ describe("AuthMiddleware", () => {
       expect(next).toHaveBeenCalled();
       expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
         headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -410,6 +417,7 @@ describe("AuthMiddleware", () => {
       await middleware.use(req, mock<Response>(), jest.fn());
       expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
         headers: { "x-api-key": "header-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -421,7 +429,7 @@ describe("AuthMiddleware", () => {
       req.headers.authorization = "Bearer token";
       const next = jest.fn();
       await middleware.use(req, mock<Response>(), next);
-      expect(transform).toHaveBeenCalledWith({ address: "", wallets: [], token: "token" });
+      expect(transform).toHaveBeenCalledWith({ type: "session", address: "", wallets: [], token: "token" });
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(next).toHaveBeenCalled();
     });
@@ -443,7 +451,7 @@ describe("AuthMiddleware", () => {
     };
 
     const mockSessionUser = (permissions: { hasFullReadAccess: boolean; hasFullWriteAccess?: boolean }) => {
-      const transform = jest.fn().mockResolvedValue(permissions);
+      const transform = jest.fn().mockResolvedValue({ type: "session", ...permissions });
       (AddUserRolesPipe as jest.Mock).mockImplementation(() => ({ transform }));
       return transform;
     };
@@ -454,11 +462,12 @@ describe("AuthMiddleware", () => {
       const next = jest.fn();
       await buildMiddleware().use(req, mock<Response>(), next);
       expect(transform).toHaveBeenCalledWith({
+        type: "session",
         address: "0x36Ea1B6673eA6269014D6cA0AdCca6598f618319",
         wallets: ["0x36Ea1B6673eA6269014D6cA0AdCca6598f618319"],
         token: "session-token",
       });
-      expect(req.identity).toEqual({ hasFullReadAccess: true, hasFullWriteAccess: false });
+      expect(req.identity).toEqual({ type: "session", hasFullReadAccess: true, hasFullWriteAccess: false });
       expect(next).toHaveBeenCalled();
     });
 
@@ -466,7 +475,7 @@ describe("AuthMiddleware", () => {
       mockSessionUser({ hasFullReadAccess: true, hasFullWriteAccess: true });
       const req = sessionRequest();
       await buildMiddleware().use(req, mock<Response>(), jest.fn());
-      expect(req.identity).toEqual({ hasFullReadAccess: true, hasFullWriteAccess: true });
+      expect(req.identity).toEqual({ type: "session", hasFullReadAccess: true, hasFullWriteAccess: true });
     });
 
     it("blocks traffic without full read access", async () => {
@@ -522,20 +531,20 @@ describe("AuthMiddleware", () => {
       const req = sessionRequest();
       req.headers = { authorization: "Bearer token" };
       await buildMiddleware().use(req, mock<Response>(), jest.fn());
-      expect(transform).toHaveBeenCalledWith({ address: "", wallets: [], token: "token" });
+      expect(transform).toHaveBeenCalledWith({ type: "session", address: "", wallets: [], token: "token" });
     });
   });
 
   describe("api access recorded for bearer tokens and m2m app api keys", () => {
     it("records full write access of a bearer token user", async () => {
       (AddUserRolesPipe as jest.Mock).mockImplementation(() => ({
-        transform: jest.fn().mockResolvedValue({ hasFullReadAccess: true, hasFullWriteAccess: true }),
+        transform: jest.fn().mockResolvedValue({ type: "session", hasFullReadAccess: true, hasFullWriteAccess: true }),
       }));
       const req = mock<Request>();
       req.headers = { authorization: "Bearer token" };
       req.originalUrl = "/api";
       await buildMiddleware().use(req, mock<Response>(), jest.fn());
-      expect(req.identity).toEqual({ hasFullReadAccess: true, hasFullWriteAccess: true });
+      expect(req.identity).toEqual({ type: "session", hasFullReadAccess: true, hasFullWriteAccess: true });
     });
 
     it("records full write access of an m2m app", async () => {
@@ -552,7 +561,7 @@ describe("AuthMiddleware", () => {
         req.headers = { "x-api-key": "m2m-api-key" };
         req.originalUrl = "/api";
         await buildMiddleware().use(req, mock<Response>(), jest.fn());
-        expect(req.identity).toEqual({ hasFullReadAccess: true, hasFullWriteAccess: true });
+        expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: true });
       } finally {
         fetchSpy.mockRestore();
       }
@@ -572,7 +581,7 @@ describe("AuthMiddleware", () => {
         req.headers = { "x-api-key": "m2m-api-key" };
         req.originalUrl = "/api";
         await buildMiddleware().use(req, mock<Response>(), jest.fn());
-        expect(req.identity).toEqual({ hasFullReadAccess: true, hasFullWriteAccess: false });
+        expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: false });
       } finally {
         fetchSpy.mockRestore();
       }
@@ -628,6 +637,132 @@ describe("AuthMiddleware", () => {
       const res = mock<Response>();
       const next = jest.fn();
       await middleware.use(req, res, next);
+      expect(next).toHaveBeenCalled();
+    });
+  });
+
+  describe("bff route with m2m app api key", () => {
+    let fetchSpy: jest.SpyInstance;
+
+    const apiKeyRequest = (originalUrl: string, apiKey: string | string[] = "m2m-api-key") => {
+      const req = mock<Request>();
+      req.headers = { "x-api-key": apiKey };
+      req.originalUrl = originalUrl;
+      req.identity = undefined;
+      Object.defineProperty(req, "ip", { value: "203.0.113.7" });
+      return req;
+    };
+
+    const mockM2mAppResponse = (roles: unknown[]) =>
+      fetchSpy.mockResolvedValueOnce({ status: 200, json: jest.fn().mockResolvedValue({ id: "app", roles }) });
+
+    beforeEach(() => {
+      fetchSpy = jest.spyOn(global, "fetch");
+    });
+
+    afterEach(() => {
+      fetchSpy.mockRestore();
+    });
+
+    it.each(["/transactions", "/address/0x01", "/blocks/1", "/tokens", "/stats", "/stats/monthly-transactions"])(
+      "lets an m2m app without full read access call %s, as a user without wallets",
+      async (url) => {
+        mockM2mAppResponse([
+          { roleName: "deployer", systemPermissions: ["contract_deployment"], organizationId: null },
+        ]);
+        const req = apiKeyRequest(url);
+        const next = jest.fn();
+        await buildMiddleware().use(req, mock<Response>(), next);
+        expect(next).toHaveBeenCalled();
+        expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: false, hasFullWriteAccess: false });
+        expect(verifier.verify).not.toHaveBeenCalled();
+        expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
+          headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+          signal: expect.any(AbortSignal),
+        });
+      }
+    );
+
+    it("records the m2m app permissions", async () => {
+      mockM2mAppResponse([
+        { roleName: "sequencer", systemPermissions: ["full_sequencer_rpc_access"], organizationId: null },
+      ]);
+      const req = apiKeyRequest("/transactions");
+      await buildMiddleware().use(req, mock<Response>(), jest.fn());
+      expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: true });
+    });
+
+    it("ignores read permissions granted by organization-scoped roles", async () => {
+      mockM2mAppResponse([{ roleName: "org-reader", systemPermissions: ["full_read_access"], organizationId: "org1" }]);
+      const req = apiKeyRequest("/transactions");
+      await buildMiddleware().use(req, mock<Response>(), jest.fn());
+      expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: false, hasFullWriteAccess: false });
+    });
+
+    it("throws PrividiumApiError 401 when the permissions API rejects the api key", async () => {
+      fetchSpy.mockResolvedValueOnce({ status: 401, json: jest.fn() });
+      const req = apiKeyRequest("/stats");
+      const next = jest.fn();
+      await expect(buildMiddleware().use(req, mock<Response>(), next)).rejects.toThrow(
+        new PrividiumApiError("Authentication failed", 401)
+      );
+      expect(req.identity).toBeUndefined();
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("throws BadGatewayException when the permissions API is unreachable", async () => {
+      fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+      const next = jest.fn();
+      await expect(buildMiddleware().use(apiKeyRequest("/stats"), mock<Response>(), next)).rejects.toThrow(
+        BadGatewayException
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it.each(["/rpc", "/RPC", "/auth/me", "/auth/switch-wallet"])(
+      "does not accept the api key on the session-only route %s",
+      async (url) => {
+        const req = apiKeyRequest(url);
+        const next = jest.fn();
+        await expect(buildMiddleware().use(req, mock<Response>(), next)).rejects.toThrow(UnauthorizedException);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(req.identity).toBeUndefined();
+        expect(next).not.toHaveBeenCalled();
+      }
+    );
+
+    it("does not accept the api key as an apikey query parameter", async () => {
+      const req = apiKeyRequest("/transactions");
+      req.headers = {};
+      Object.assign(req, { query: { apikey: "m2m-api-key" }, body: {} });
+      const next = jest.fn();
+      await expect(buildMiddleware().use(req, mock<Response>(), next)).rejects.toThrow(UnauthorizedException);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it.each([[""], [["key1", "key2"]]])("falls back to the session without a usable api key (%p)", async (apiKey) => {
+      const next = jest.fn();
+      await expect(buildMiddleware().use(apiKeyRequest("/stats", apiKey), mock<Response>(), next)).rejects.toThrow(
+        UnauthorizedException
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("uses the api key when a session cookie is sent too", async () => {
+      mockM2mAppResponse([{ roleName: "indexer", systemPermissions: ["full_read_access"], organizationId: null }]);
+      const req = apiKeyRequest("/transactions");
+      req.session = {
+        address: "0x36Ea1B6673eA6269014D6cA0AdCca6598f618319",
+        wallets: ["0x36Ea1B6673eA6269014D6cA0AdCca6598f618319"],
+        token: "session-token",
+        expiresAt: new Date(2100, 1, 1).toISOString(),
+        audienceChecked: true,
+      };
+      const next = jest.fn();
+      await buildMiddleware().use(req, mock<Response>(), next);
+      expect(req.identity).toEqual({ type: "m2mApp", hasFullReadAccess: true, hasFullWriteAccess: false });
       expect(next).toHaveBeenCalled();
     });
   });

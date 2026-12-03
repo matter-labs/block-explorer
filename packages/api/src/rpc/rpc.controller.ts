@@ -19,7 +19,7 @@ export class RpcController {
   @Header("Content-Type", "application/json")
   @ApiOkResponse({ description: "JSON-RPC response returned by the permissions API" })
   public async proxy(@Body() body: unknown, @User() user: UserParam): Promise<unknown> {
-    if (!user) {
+    if (user?.type !== "session") {
       throw new UnauthorizedException({ message: "Unauthorized request" });
     }
 

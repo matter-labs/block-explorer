@@ -4,6 +4,7 @@ import { mock } from "jest-mock-extended";
 import { BadGatewayException } from "@nestjs/common";
 import { PrividiumApiError } from "../../errors/prividiumApiError";
 import { NO_WALLET_VIEWER } from "../../common/constants";
+import { M2mAppUser } from "../../user/user.decorator";
 
 describe("AddUserRolesPipe", () => {
   let fetchSpy: jest.SpyInstance;
@@ -35,7 +36,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(false);
   });
 
@@ -48,7 +49,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(false);
   });
 
@@ -61,7 +62,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(false);
   });
 
@@ -76,7 +77,7 @@ describe("AddUserRolesPipe", () => {
         }),
       });
 
-      const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+      const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
       expect(user.hasFullReadAccess).toBe(true);
     }
   );
@@ -92,7 +93,7 @@ describe("AddUserRolesPipe", () => {
         }),
       });
 
-      const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+      const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
       expect(user.hasFullReadAccess).toBe(false);
       expect(user.hasFullWriteAccess).toBe(false);
     }
@@ -107,7 +108,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullWriteAccess).toBe(true);
   });
 
@@ -120,7 +121,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(true);
     expect(user.hasFullWriteAccess).toBe(false);
   });
@@ -140,7 +141,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullWriteAccess).toBe(false);
   });
 
@@ -156,7 +157,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(true);
   });
 
@@ -169,9 +170,23 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
-    expect(user.address).toEqual("0x01");
-    expect(user.token).toEqual("token1");
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
+    expect(user).toMatchObject({ address: "0x01", token: "token1" });
+  });
+
+  it("returns the permissions AuthMiddleware fetched for an m2m app without calling the permissions API", async () => {
+    const m2mAppUser: M2mAppUser = {
+      type: "m2mApp",
+      address: NO_WALLET_VIEWER,
+      wallets: [],
+      hasFullReadAccess: true,
+      hasFullWriteAccess: false,
+    };
+
+    const user = await pipe.transform(m2mAppUser);
+
+    expect(user).toEqual(m2mAppUser);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("ignores read permissions granted by organization-scoped roles", async () => {
@@ -189,7 +204,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" });
     expect(user.hasFullReadAccess).toBe(false);
   });
 
@@ -202,7 +217,12 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "0xABCD", wallets: ["0xABCD", "0x02"], token: "token1" });
+    const user = await pipe.transform({
+      type: "session",
+      address: "0xABCD",
+      wallets: ["0xABCD", "0x02"],
+      token: "token1",
+    });
     expect(user.wallets).toEqual(["0xabcd"]);
   });
 
@@ -215,9 +235,9 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    await expect(pipe.transform({ address: "0x02", wallets: ["0x01", "0x02"], token: "token1" })).rejects.toThrow(
-      new PrividiumApiError("Authentication failed", 401)
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x02", wallets: ["0x01", "0x02"], token: "token1" })
+    ).rejects.toThrow(new PrividiumApiError("Authentication failed", 401));
   });
 
   it("does not require a wallet for walletless sessions", async () => {
@@ -229,7 +249,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: NO_WALLET_VIEWER, wallets: [], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: NO_WALLET_VIEWER, wallets: [], token: "token1" });
     expect(user.address).toEqual(NO_WALLET_VIEWER);
     expect(user.wallets).toEqual([]);
   });
@@ -243,7 +263,7 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    const user = await pipe.transform({ address: "", wallets: [], token: "token1" });
+    const user = await pipe.transform({ type: "session", address: "", wallets: [], token: "token1" });
     expect(user.hasFullReadAccess).toBe(true);
   });
 
@@ -255,9 +275,9 @@ describe("AddUserRolesPipe", () => {
       }),
     });
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      BadGatewayException
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(BadGatewayException);
   });
 
   it("throws if server returns incorrect body", async () => {
@@ -270,9 +290,9 @@ describe("AddUserRolesPipe", () => {
 
     const pipe = new AddUserRolesPipe(configServiceMock);
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      BadGatewayException
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(BadGatewayException);
   });
 
   it("throws PrividiumApiError if server returns 401", async () => {
@@ -285,9 +305,9 @@ describe("AddUserRolesPipe", () => {
 
     const pipe = new AddUserRolesPipe(configServiceMock);
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      PrividiumApiError
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(PrividiumApiError);
   });
 
   it("throws BadGatewayException if server returns a non-401 error status", async () => {
@@ -298,9 +318,9 @@ describe("AddUserRolesPipe", () => {
 
     const pipe = new AddUserRolesPipe(configServiceMock);
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      BadGatewayException
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(BadGatewayException);
   });
 
   it("throws if server returns non parseable json", async () => {
@@ -311,9 +331,9 @@ describe("AddUserRolesPipe", () => {
 
     const pipe = new AddUserRolesPipe(configServiceMock);
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      BadGatewayException
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(BadGatewayException);
   });
 
   it("throws if server do not complete request", async () => {
@@ -321,8 +341,8 @@ describe("AddUserRolesPipe", () => {
 
     const pipe = new AddUserRolesPipe(configServiceMock);
 
-    await expect(pipe.transform({ address: "0x01", wallets: ["0x01"], token: "token1" })).rejects.toThrow(
-      BadGatewayException
-    );
+    await expect(
+      pipe.transform({ type: "session", address: "0x01", wallets: ["0x01"], token: "token1" })
+    ).rejects.toThrow(BadGatewayException);
   });
 });

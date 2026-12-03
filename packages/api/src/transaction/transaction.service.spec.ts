@@ -1,4 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
+import { SessionUser } from "../user/user.decorator";
 import { mock } from "jest-mock-extended";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import * as typeorm from "typeorm";
@@ -769,7 +770,7 @@ describe("TransactionService", () => {
 
   describe("isTransactionVisibleByUser", () => {
     const userAddress = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-    const user = { address: userAddress, wallets: [userAddress], token: "token" };
+    const user: SessionUser = { type: "session", address: userAddress, wallets: [userAddress], token: "token" };
     const txHash = "0xabcdef1234567890";
 
     describe("when user is the sender", () => {
@@ -857,7 +858,7 @@ describe("TransactionService", () => {
 
   describe("redactForUser", () => {
     const userAddress = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-    const user = { address: userAddress, wallets: [userAddress], token: "token" };
+    const user: SessionUser = { type: "session", address: userAddress, wallets: [userAddress], token: "token" };
     const otherAddress = "0x1234567890123456789012345678901234567890";
     const calldata = `0x252dba42${"00".repeat(64)}`;
     const buildTransaction = (from: string, to: string) =>
