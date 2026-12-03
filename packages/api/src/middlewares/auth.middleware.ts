@@ -20,9 +20,11 @@ function throwUpstreamError(): never {
 }
 
 const API_ROUTES_ROOT_PATH = "/api";
-// BFF routes tied to the explorer session: /auth manages it and the RPC proxy forwards its token,
-// so they do not accept M2M app API keys.
+// BFF routes are open to M2M app API keys by default. These act on the explorer session itself (/auth manages it,
+// the RPC proxy forwards its token), so they stay session-only. Add any new route that reads req.session here.
 const SESSION_ONLY_ROUTES_ROOT_PATHS = ["/auth", "/rpc"];
+// Keeps a slow permissions API from holding requests open until fetch's own 5 minute limit.
+const PERMISSIONS_API_TIMEOUT_MS = 10_000;
 
 // Express routes case-insensitively, so `/API/...` hits the `/api/...` handler — classify it the same way.
 const isUnderRootPath = (pathname: string, rootPath: string): boolean => {
@@ -59,8 +61,6 @@ export class AuthMiddleware implements NestMiddleware {
       return;
     }
 
-    // An M2M app gets the same BFF access as a signed-in user without wallets: public data, or everything with full
-    // read access. Controllers apply that through the @User() it is given (see userFactory).
     const apiKey = req.headers["x-api-key"];
     if (isApiKey(apiKey) && !SESSION_ONLY_ROUTES_ROOT_PATHS.some((root) => isUnderRootPath(pathname, root))) {
       req.identity = await this.fetchM2mAppPermissions(apiKey, req.ip);
@@ -159,7 +159,10 @@ export class AuthMiddleware implements NestMiddleware {
   private async fetchM2mAppPermissions(apiKey: string, clientIp?: string) {
     const response = await fetch(
       new URL("/api/m2m-app-queries/me", this.configService.get("prividium.permissionsApiUrl")),
-      { headers: { "x-api-key": apiKey, ...(clientIp && { "X-Forwarded-For": clientIp }) } }
+      {
+        headers: { "x-api-key": apiKey, ...(clientIp && { "X-Forwarded-For": clientIp }) },
+        signal: AbortSignal.timeout(PERMISSIONS_API_TIMEOUT_MS),
+      }
     ).catch(throwUpstreamError);
     if (response.status === 401) {
       throw new PrividiumApiError("Authentication failed", 401);

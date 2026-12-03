@@ -17,6 +17,10 @@ import { Transaction } from "../src/transaction/entities/transaction.entity";
 import { TransactionReceipt } from "../src/transaction/entities/transactionReceipt.entity";
 import { BlockDetails } from "../src/block/blockDetails.entity";
 import { IndexerState } from "../src/indexerState/indexerState.entity";
+import { Transfer, TransferType } from "../src/transfer/transfer.entity";
+import { AddressTransfer } from "../src/transfer/addressTransfer.entity";
+import { TokenType } from "../src/token/token.entity";
+import { computeFromToMinMax } from "../src/common/utils";
 import { applyPrividiumExpressConfig, applySwaggerAuthMiddleware } from "../src/prividium";
 import { ExplorerSessionVerifier } from "../src/auth/explorerSession";
 import { ConfigService } from "@nestjs/config";
@@ -683,6 +687,108 @@ describe("Prividium API (e2e)", () => {
           status: 200,
           json: jest.fn().mockResolvedValue({ id: "app", roles: [{ roleName: "role", systemPermissions }] }),
         }));
+
+      const baseTokenAddress = "0x000000000000000000000000000000000000800a";
+      let transferRepository: Repository<Transfer>;
+      let addressTransferRepository: Repository<AddressTransfer>;
+
+      // A transfer of otherAddress, so the filtering tests below have something that could leak.
+      beforeAll(async () => {
+        transferRepository = app.get<Repository<Transfer>>(getRepositoryToken(Transfer));
+        addressTransferRepository = app.get<Repository<AddressTransfer>>(getRepositoryToken(AddressTransfer));
+        const transfer = {
+          from: otherAddress,
+          to: otherAddress,
+          blockNumber: 1,
+          transactionHash: otherTxHash,
+          transactionIndex: 1,
+          timestamp: new Date("2022-11-21T18:16:51.000Z"),
+          type: TransferType.Transfer,
+          tokenType: TokenType.BaseToken,
+          tokenAddress: baseTokenAddress,
+          logIndex: 0,
+          isFeeOrRefund: false,
+          isInternal: false,
+          amount: "100",
+        };
+        const { identifiers } = await transferRepository.insert({
+          ...transfer,
+          ...computeFromToMinMax(transfer.from, transfer.to),
+        });
+        await addressTransferRepository.insert({
+          transferNumber: Number(identifiers[0].number),
+          address: otherAddress,
+          tokenAddress: baseTokenAddress,
+          blockNumber: 1,
+          timestamp: transfer.timestamp,
+          tokenType: TokenType.BaseToken,
+          isFeeOrRefund: false,
+          logIndex: 0,
+          isInternal: false,
+        });
+      });
+
+      afterAll(async () => {
+        await addressTransferRepository.createQueryBuilder().delete().execute();
+        await transferRepository.createQueryBuilder().delete().execute();
+      });
+
+      it("returns all transactions and transfers to an m2m app with full read access", async () => {
+        mockM2mApp(["full_read_access"]);
+
+        const transactions = await bffGet("/transactions");
+        const addressTransfers = await bffGet(`/address/${otherAddress}/transfers`);
+        const tokenTransfers = await bffGet(`/tokens/${baseTokenAddress}/transfers`);
+
+        expect(transactions.status).toBe(200);
+        expect(JSON.stringify(transactions.body.items)).toContain(otherTxHash);
+        expect(addressTransfers.status).toBe(200);
+        expect(addressTransfers.body.items).toHaveLength(1);
+        expect(tokenTransfers.status).toBe(200);
+        expect(tokenTransfers.body.items).toHaveLength(1);
+      });
+
+      it.each([`/address/${otherAddress}`, `/address/${otherAddress}/logs`])(
+        "refuses %s to an m2m app without full read access",
+        async (path) => {
+          mockM2mApp(["contract_deployment"]);
+
+          const response = await bffGet(path);
+
+          expect(response.status).toBe(403);
+        }
+      );
+
+      it.each(["/transactions", `/address/${otherAddress}/transfers`, `/tokens/${baseTokenAddress}/transfers`])(
+        "returns no private items from %s to an m2m app without full read access",
+        async (path) => {
+          mockM2mApp(["contract_deployment"]);
+
+          const response = await bffGet(path);
+
+          expect(response.status).toBe(200);
+          expect(response.body.items).toEqual([]);
+          expect(JSON.stringify(response.body)).not.toContain(otherTxHash);
+        }
+      );
+
+      it("does not accept the api key on /auth/me", async () => {
+        mockM2mApp(["full_read_access"]);
+
+        const response = await bffGet("/auth/me");
+
+        expect(response.status).toBe(401);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
+
+      it("does not accept the api key as an apikey query parameter on BFF routes", async () => {
+        mockM2mApp(["full_read_access"]);
+
+        const response = await request(app.getHttpServer()).get("/stats?apikey=m2m-api-key");
+
+        expect(response.status).toBe(401);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
 
       it("returns any transaction to an m2m app with full read access", async () => {
         mockM2mApp(["full_read_access"]);

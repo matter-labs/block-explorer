@@ -7,7 +7,7 @@ export type Permissions = {
   hasFullWriteAccess: boolean;
 };
 
-// A user signed in to the explorer with SIWE. The token is the session's permissions API token.
+// A user with an explorer session token, from the session cookie or, on /api, a bearer token.
 export type SessionUser = {
   type: "session";
   address: string;

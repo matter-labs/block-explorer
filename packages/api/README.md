@@ -102,7 +102,7 @@ Besides the explorer app's session cookie, the BFF endpoints (`/transactions`, `
 
 An M2M app gets the same access as a signed-in user without wallets:
 - With full read access (`full_read_access` or `full_sequencer_rpc_access`) it sees all data.
-- Without it, it sees public data only. The `/stats` endpoints need no permissions.
+- Without it, it sees what a signed-in user without wallets sees: endpoints that do not filter by user (such as `/stats`, `/blocks`, `/tokens`) in full, and no private transactions, transfers or logs.
 
 `/rpc` and `/auth/*` act on the explorer session, so they don't accept an API key.
 

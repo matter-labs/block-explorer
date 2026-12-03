@@ -327,6 +327,7 @@ describe("AuthMiddleware", () => {
       expect(verifier.verify).not.toHaveBeenCalled();
       expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
         headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -367,6 +368,11 @@ describe("AuthMiddleware", () => {
         () => fetchSpy.mockResolvedValueOnce({ status: 200, json: jest.fn().mockRejectedValue(new Error()) }),
       ],
       ["is unreachable", () => fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"))],
+      [
+        "times out",
+        () =>
+          fetchSpy.mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+      ],
     ])("throws BadGatewayException when the permissions API %s", async (_, mockResponse) => {
       mockResponse();
       const middleware = buildMiddleware();
@@ -399,6 +405,7 @@ describe("AuthMiddleware", () => {
       expect(next).toHaveBeenCalled();
       expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
         headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -410,6 +417,7 @@ describe("AuthMiddleware", () => {
       await middleware.use(req, mock<Response>(), jest.fn());
       expect(fetchSpy).toHaveBeenCalledWith(expect.any(URL), {
         headers: { "x-api-key": "header-api-key", "X-Forwarded-For": "203.0.113.7" },
+        signal: expect.any(AbortSignal),
       });
     });
 
@@ -670,6 +678,7 @@ describe("AuthMiddleware", () => {
         expect(verifier.verify).not.toHaveBeenCalled();
         expect(fetchSpy).toHaveBeenCalledWith(new URL("https://permissions-api.example.com/api/m2m-app-queries/me"), {
           headers: { "x-api-key": "m2m-api-key", "X-Forwarded-For": "203.0.113.7" },
+          signal: expect.any(AbortSignal),
         });
       }
     );
