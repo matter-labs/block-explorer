@@ -1,12 +1,20 @@
 import { ref } from "vue";
 import { createI18n } from "vue-i18n";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, render } from "@testing-library/vue";
 import { mount, RouterLinkStub } from "@vue/test-utils";
 
 import { useContractEventsMock } from "../../mocks";
+
+const routeQueryMock = vi.fn(() => ({}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({
+    query: routeQueryMock(),
+  }),
+}));
 
 import ContractEvents from "@/components/event/ContractEvents.vue";
 
@@ -277,5 +285,58 @@ describe("ContractEvents", () => {
 
     mockContractEvents.mockRestore();
     unmount();
+  });
+
+  describe("loading events:", () => {
+    afterEach(() => {
+      routeQueryMock.mockReset();
+      routeQueryMock.mockImplementation(() => ({}));
+    });
+
+    it("requests events with page size from the route query", () => {
+      routeQueryMock.mockReturnValue({ pageSize: "50" });
+      const getCollection = vi.fn();
+      const mockContractEvents = useContractEventsMock({ getCollection });
+
+      const { unmount } = render(ContractEvents, { props, global });
+
+      expect(getCollection).toHaveBeenCalledWith(
+        { contractAddress: props.contract.address, page: 1, pageSize: 50 },
+        undefined
+      );
+
+      mockContractEvents.mockRestore();
+      unmount();
+    });
+
+    it("requests events with default page size when it is not in the route query", () => {
+      const getCollection = vi.fn();
+      const mockContractEvents = useContractEventsMock({ getCollection });
+
+      const { unmount } = render(ContractEvents, { props, global });
+
+      expect(getCollection).toHaveBeenCalledWith(
+        { contractAddress: props.contract.address, page: 1, pageSize: 10 },
+        undefined
+      );
+
+      mockContractEvents.mockRestore();
+      unmount();
+    });
+
+    it("renders pagination only when total is greater than page size", () => {
+      routeQueryMock.mockReturnValue({ pageSize: "50" });
+      const mockContractEvents = useContractEventsMock({
+        collection: ref([contractEvent]),
+        total: ref(30),
+      });
+
+      const { container, unmount } = render(ContractEvents, { props, global });
+
+      expect(container.querySelector(".pagination")).toBeNull();
+
+      mockContractEvents.mockRestore();
+      unmount();
+    });
   });
 });
