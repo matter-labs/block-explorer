@@ -37,7 +37,7 @@
     <template #empty>
       <ContractEventsEmptyState />
     </template>
-    <template v-if="total > 25 && collection?.length" #footer>
+    <template v-if="total > pageSize && collection?.length" #footer>
       <div class="pagination">
         <Pagination
           v-model:active-page="activePage"
@@ -68,6 +68,7 @@
 <script lang="ts" setup>
 import { computed, type PropType, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 
 import { MinusIcon } from "@heroicons/vue/outline";
 
@@ -85,6 +86,7 @@ import useContractEvents from "@/composables/useContractEvents";
 import type { Contract } from "@/composables/useAddress";
 
 const { t } = useI18n();
+const route = useRoute();
 
 const props = defineProps({
   contract: {
@@ -96,7 +98,7 @@ const props = defineProps({
 
 const { collection, getCollection, total, isRequestPending } = useContractEvents();
 
-const pageSize = ref<number>(25);
+const pageSize = computed(() => parseInt(route.query.pageSize as string) || 10);
 const tableHead = computed(() => [
   t("contract.events.txnHash"),
   t("contract.events.method"),
@@ -105,13 +107,13 @@ const tableHead = computed(() => [
 
 const activePage = ref(1);
 watch(
-  [activePage, () => props.contract.address],
-  ([page]) => {
+  [activePage, pageSize, () => props.contract.address],
+  ([page, currentPageSize]) => {
     getCollection(
       {
         contractAddress: props.contract.address,
         page: page,
-        pageSize: pageSize.value,
+        pageSize: currentPageSize,
       },
       props.contract.verificationInfo?.abi
     );
