@@ -15,7 +15,12 @@ import {
 import { JsonRpcProviderBase } from "../rpcProvider";
 import { BLOCKCHAIN_RPC_CALL_DURATION_METRIC_NAME, BlockchainRpcCallMetricLabel } from "../metrics";
 import { RetryableContract } from "./retryableContract";
-import { L2_NATIVE_TOKEN_VAULT_ADDRESS, L2_ACCOUNT_CODE_STORAGE_ADDRESS, CONTRACT_INTERFACES } from "../constants";
+import {
+  L2_ASSET_ROUTER_ADDRESS,
+  L2_NATIVE_TOKEN_VAULT_ADDRESS,
+  L2_ACCOUNT_CODE_STORAGE_ADDRESS,
+  CONTRACT_INTERFACES,
+} from "../constants";
 import isBaseToken from "../utils/isBaseToken";
 
 export interface TransactionTrace {
@@ -42,6 +47,7 @@ export class BlockchainService {
   private readonly rpcCallsQuickRetryTimeout: number;
   private readonly rpcCallRetriesMaxTotalTimeout: number;
   private readonly errorCodesForQuickRetry: string[] = ["NETWORK_ERROR", "ECONNRESET", "ECONNREFUSED", "TIMEOUT"];
+  private l1ChainId: Promise<bigint> | null = null;
 
   public constructor(
     configService: ConfigService,
@@ -176,6 +182,22 @@ export class BlockchainService {
     );
     const tokenAddress = await vaultContract.tokenAddress(assetId);
     return tokenAddress;
+  }
+
+  // The L1 chain id never changes, so it is read once. ZKsync OS has no RPC method for it, the Asset Router has it.
+  public getL1ChainId(): Promise<bigint> {
+    if (!this.l1ChainId) {
+      const assetRouterContract = new RetryableContract(
+        L2_ASSET_ROUTER_ADDRESS,
+        CONTRACT_INTERFACES.L2_ASSET_ROUTER.interface,
+        this.provider
+      );
+      this.l1ChainId = assetRouterContract.L1_CHAIN_ID().catch((error) => {
+        this.l1ChainId = null;
+        throw error;
+      });
+    }
+    return this.l1ChainId;
   }
 
   public async getRawCodeHash(address: string): Promise<string> {

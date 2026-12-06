@@ -19,6 +19,7 @@ import {
   defaultTransferHandler,
   ethMintFromL1Handler,
   ethWithdrawalToL1Handler,
+  nativeTokenVaultBridgeBurnHandler,
 } from "./extractHandlers";
 import { BASE_TOKEN_ADDRESS, BOOTLOADER_FORMAL_ADDRESS } from "../constants";
 export enum TransferType {
@@ -40,18 +41,58 @@ const extractTransfersHandlers: Record<string, ExtractTransferHandler<Transfer |
   [LogType.TransferBatch]: [erc1155TransferBatchHandler],
   [LogType.Mint]: [ethMintFromL1Handler],
   [LogType.Withdrawal]: [ethWithdrawalToL1Handler],
+  [LogType.L2NativeTokenVaultBridgeBurn]: [nativeTokenVaultBridgeBurnHandler],
 };
 
-// A legacy bridge event and its Asset Router counterpart can describe the same withdrawal/deposit
-// (a genuine double-emit) or two independent bridge actions in one transaction.
+// Bridge events from different layers can describe the same withdrawal/deposit (a genuine double-emit) or
+// independent bridge actions in one transaction. A legacy bridge event is a duplicate of a matching Asset Router one.
+// The vault's BridgeBurn, emitted next to those before v0.33 and the only withdrawal event since, is a duplicate of
+// any matching withdrawal event.
 const legacyBridgeTransferTopics = new Set<string>([LogType.FinalizeDeposit, LogType.WithdrawalInitiated]);
 const assetRouterTransferTopics = new Set<string>([
   LogType.DepositFinalizedAssetRouter,
   LogType.WithdrawalInitiatedAssetRouter,
 ]);
+const nativeTokenVaultTransferTopics = new Set<string>([LogType.L2NativeTokenVaultBridgeBurn]);
+const withdrawalEventTopics = new Set<string>([
+  LogType.WithdrawalInitiated,
+  LogType.WithdrawalInitiatedAssetRouter,
+  LogType.Withdrawal,
+]);
 
 const bridgeTransferKey = (transfer: Transfer): string =>
   [transfer.type, transfer.from, transfer.to, transfer.tokenAddress, transfer.amount.toString()].join("-");
+
+type ExtractedTransfer = { transfer: Transfer; topic: string };
+
+// Drops each duplicate-topic transfer that matches an original-topic transfer, one match each, so independent
+// actions with the same fields are preserved.
+const dropDuplicates = (
+  extractedTransfers: ExtractedTransfer[],
+  duplicateTopics: Set<string>,
+  originalTopics: Set<string>
+): ExtractedTransfer[] => {
+  const originalKeyCounts = new Map<string, number>();
+  for (const { transfer, topic } of extractedTransfers) {
+    if (originalTopics.has(topic)) {
+      const key = bridgeTransferKey(transfer);
+      originalKeyCounts.set(key, (originalKeyCounts.get(key) ?? 0) + 1);
+    }
+  }
+
+  return extractedTransfers.filter(({ transfer, topic }) => {
+    if (!duplicateTopics.has(topic)) {
+      return true;
+    }
+    const key = bridgeTransferKey(transfer);
+    const duplicatesLeft = originalKeyCounts.get(key) ?? 0;
+    if (duplicatesLeft === 0) {
+      return true;
+    }
+    originalKeyCounts.set(key, duplicatesLeft - 1);
+    return false;
+  });
+};
 
 // Malformed log data fails to decode on every retry, so such a log must not fail the whole block.
 const isLogDataDecodingError = (error): boolean =>
@@ -78,8 +119,8 @@ export class TransferService {
     }
 
     // Extract every candidate transfer first (each handler authenticates its own log), then
-    // deduplicate legacy/Asset Router pairs below.
-    const extractedTransfers: { transfer: Transfer; topic: string }[] = [];
+    // deduplicate bridge events below.
+    const extractedTransfers: ExtractedTransfer[] = [];
     for (const log of logs) {
       const topic = log.topics[0];
       const handlerForLog = extractTransfersHandlers[topic]?.find((handler) =>
@@ -119,26 +160,18 @@ export class TransferService {
       }
     }
 
-    // A legacy transfer is dropped only if it duplicates an Asset Router transfer (one match each),
-    // so genuine double-emits collapse while independent actions are preserved.
-    const assetRouterTransferKeyCounts = new Map<string, number>();
-    for (const { transfer, topic } of extractedTransfers) {
-      if (assetRouterTransferTopics.has(topic)) {
-        const key = bridgeTransferKey(transfer);
-        assetRouterTransferKeyCounts.set(key, (assetRouterTransferKeyCounts.get(key) ?? 0) + 1);
-      }
-    }
+    const withoutLegacyDuplicates = dropDuplicates(
+      extractedTransfers,
+      legacyBridgeTransferTopics,
+      assetRouterTransferTopics
+    );
+    const deduplicatedTransfers = dropDuplicates(
+      withoutLegacyDuplicates,
+      nativeTokenVaultTransferTopics,
+      withdrawalEventTopics
+    );
 
-    for (const { transfer, topic } of extractedTransfers) {
-      if (legacyBridgeTransferTopics.has(topic)) {
-        const key = bridgeTransferKey(transfer);
-        const duplicatesLeft = assetRouterTransferKeyCounts.get(key) ?? 0;
-        if (duplicatesLeft > 0) {
-          // Duplicate of an Asset Router transfer; keep the richer Asset Router record.
-          assetRouterTransferKeyCounts.set(key, duplicatesLeft - 1);
-          continue;
-        }
-      }
+    for (const { transfer } of deduplicatedTransfers) {
       // Eth transfers logIndex are no longer taken from the tx logs and just an incrementing index
       // To avoid collision with token transfers logIndex, we override logIndex with an incrementing value
       // Otherwise there might be multiple rows with the same logIndex and inconsistent data will be returned by the API

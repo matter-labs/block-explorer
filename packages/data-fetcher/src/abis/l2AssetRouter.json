@@ -54,5 +54,18 @@
     ],
     "name": "DepositFinalizedAssetRouter",
     "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "L1_CHAIN_ID",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   }
 ]
