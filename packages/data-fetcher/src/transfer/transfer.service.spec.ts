@@ -6,7 +6,7 @@ import { AbiCoder, Interface, Log, Block, TransactionReceipt } from "ethers";
 //import { types } from "zksync-ethers";
 import { BlockchainService } from "../blockchain/blockchain.service";
 import { TransferService, TransferType } from "./transfer.service";
-import { L2_ASSET_ROUTER_ADDRESS, L2_CONTRACT_DEPLOYER_ADDRESS } from "../constants";
+import { L2_ASSET_ROUTER_ADDRESS, L2_CONTRACT_DEPLOYER_ADDRESS, L2_NATIVE_TOKEN_VAULT_ADDRESS } from "../constants";
 import { TokenType } from "../token/token.service";
 
 // import * as ethDepositNoFee from "../../test/transactionReceipts/eth/deposit-no-fee.json";
@@ -76,6 +76,7 @@ const iface = new Interface([
   "event WithdrawalInitiatedAssetRouter(uint256 chainId, address indexed l2Sender, bytes32 indexed assetId, bytes assetData)",
   "event FinalizeDeposit(address indexed l1Sender, address indexed l2Receiver, address indexed l2Token, uint256 amount)",
   "event DepositFinalizedAssetRouter(uint256 indexed chainId, bytes32 indexed assetId, bytes assetData)",
+  "event BridgeBurn(uint256 indexed chainId, bytes32 indexed assetId, address indexed sender, address receiver, uint256 amount)",
   "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
   "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)",
 ]);
@@ -119,6 +120,11 @@ const assetRouterWithdrawalLog = (assetId: string, amount: bigint) =>
     [BigInt(1), SENDER, assetId, abi.encode(["uint256", "address", "address"], [amount, RECEIVER, EXTRA_ADDRESS])],
     L2_ASSET_ROUTER_ADDRESS
   );
+
+const L1_CHAIN_ID = BigInt(1);
+
+const vaultBridgeBurnLog = (assetId: string, amount: bigint, chainId = L1_CHAIN_ID) =>
+  makeLog("BridgeBurn", [chainId, assetId, SENDER, RECEIVER, amount], L2_NATIVE_TOKEN_VAULT_ADDRESS);
 
 const legacyDepositLog = (l2Token: string, amount: bigint) =>
   makeLog("FinalizeDeposit", [SENDER, RECEIVER, l2Token, amount], LEGACY_BRIDGE);
@@ -2399,6 +2405,7 @@ describe("TransferService", () => {
         if (assetId.toLowerCase() === ASSET_ID_DUP.toLowerCase()) return TOKEN_LEGACY;
         return EXTRA_ADDRESS;
       });
+      blockchainService.getL1ChainId.mockResolvedValue(L1_CHAIN_ID);
       configService = mock<ConfigService>();
       // Both the legacy Lido bridge and the Asset Router are trusted.
       withTrustedBridges([LEGACY_BRIDGE, L2_ASSET_ROUTER_ADDRESS]);
@@ -2459,6 +2466,61 @@ describe("TransferService", () => {
         ];
         const transfers = await dedupTransferService.getTransfers(logs, block, [], receipt);
         expect(transfers.filter((t) => t.type === TransferType.Withdrawal)).toHaveLength(2);
+      });
+    });
+
+    describe("native token vault BridgeBurn", () => {
+      it("records a withdrawal when the vault's BridgeBurn is the only withdrawal event (v0.33+)", async () => {
+        const transfers = await dedupTransferService.getTransfers(
+          [vaultBridgeBurnLog(ASSET_ID_AR, BigInt(200))],
+          block,
+          [],
+          receipt
+        );
+        const withdrawals = transfers.filter((t) => t.type === TransferType.Withdrawal);
+        expect(withdrawals).toHaveLength(1);
+        expect(withdrawals[0]).toMatchObject({
+          from: SENDER,
+          to: RECEIVER,
+          tokenAddress: TOKEN_ASSET_ROUTER,
+          amount: BigInt(200),
+        });
+      });
+
+      it("does not record a burn sent to another L2 chain as a withdrawal", async () => {
+        const transfers = await dedupTransferService.getTransfers(
+          [vaultBridgeBurnLog(ASSET_ID_AR, BigInt(200), BigInt(300))],
+          block,
+          [],
+          receipt
+        );
+        expect(transfers.filter((t) => t.type === TransferType.Withdrawal)).toHaveLength(0);
+      });
+
+      it("collapses a BridgeBurn and its Asset Router withdrawal into one record (before v0.33)", async () => {
+        const logs = [vaultBridgeBurnLog(ASSET_ID_AR, BigInt(200)), assetRouterWithdrawalLog(ASSET_ID_AR, BigInt(200))];
+        const transfers = await dedupTransferService.getTransfers(logs, block, [], receipt);
+        expect(transfers.filter((t) => t.type === TransferType.Withdrawal)).toHaveLength(1);
+      });
+
+      it("collapses a BridgeBurn, an Asset Router and a legacy withdrawal of the same action into one record", async () => {
+        const logs = [
+          vaultBridgeBurnLog(ASSET_ID_DUP, BigInt(100)),
+          assetRouterWithdrawalLog(ASSET_ID_DUP, BigInt(100)),
+          legacyWithdrawalLog(TOKEN_LEGACY, BigInt(100)),
+        ];
+        const transfers = await dedupTransferService.getTransfers(logs, block, [], receipt);
+        expect(transfers.filter((t) => t.type === TransferType.Withdrawal)).toHaveLength(1);
+      });
+
+      it("keeps a BridgeBurn that does not match the Asset Router withdrawal", async () => {
+        const logs = [
+          vaultBridgeBurnLog(ASSET_ID_DUP, BigInt(100)),
+          assetRouterWithdrawalLog(ASSET_ID_AR, BigInt(200)),
+        ];
+        const transfers = await dedupTransferService.getTransfers(logs, block, [], receipt);
+        const withdrawals = transfers.filter((t) => t.type === TransferType.Withdrawal);
+        expect(withdrawals.map((t) => t.tokenAddress).sort()).toEqual([TOKEN_ASSET_ROUTER, TOKEN_LEGACY].sort());
       });
     });
 

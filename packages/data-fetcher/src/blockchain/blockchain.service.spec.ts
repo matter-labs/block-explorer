@@ -8,6 +8,7 @@ import { BlockchainService } from "./blockchain.service";
 import { JsonRpcProviderBase } from "../rpcProvider";
 import { RetryableContract } from "./retryableContract";
 import {
+  L2_ASSET_ROUTER_ADDRESS,
   L2_NATIVE_TOKEN_VAULT_ADDRESS,
   L2_ACCOUNT_CODE_STORAGE_ADDRESS,
   CONTRACT_INTERFACES,
@@ -1373,6 +1374,44 @@ describe("BlockchainService", () => {
         const rawCodeHash = await blockchainService.getRawCodeHash(address);
         expect(rawCodeHash).toStrictEqual("0x123");
       });
+    });
+  });
+
+  describe("getL1ChainId", () => {
+    let l1ChainIdMock: jest.Mock;
+
+    beforeEach(() => {
+      l1ChainIdMock = jest.fn().mockResolvedValue(BigInt(11155111));
+      (RetryableContract as any as jest.Mock).mockReturnValue(
+        mock<RetryableContract>({ L1_CHAIN_ID: l1ChainIdMock as any })
+      );
+    });
+
+    afterEach(() => {
+      (RetryableContract as any as jest.Mock).mockReset();
+    });
+
+    it("reads the L1 chain id from the asset router", async () => {
+      expect(await blockchainService.getL1ChainId()).toBe(BigInt(11155111));
+      expect(RetryableContract).toBeCalledWith(
+        L2_ASSET_ROUTER_ADDRESS,
+        CONTRACT_INTERFACES.L2_ASSET_ROUTER.interface,
+        provider
+      );
+    });
+
+    it("reads the L1 chain id only once", async () => {
+      await Promise.all([blockchainService.getL1ChainId(), blockchainService.getL1ChainId()]);
+      await blockchainService.getL1ChainId();
+      expect(l1ChainIdMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the L1 chain id again after a failure", async () => {
+      const error = new Error("Ethers Contract error");
+      l1ChainIdMock.mockRejectedValueOnce(error);
+      await expect(blockchainService.getL1ChainId()).rejects.toThrowError(error);
+      expect(await blockchainService.getL1ChainId()).toBe(BigInt(11155111));
+      expect(l1ChainIdMock).toHaveBeenCalledTimes(2);
     });
   });
 

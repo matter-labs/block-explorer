@@ -9,3 +9,4 @@ export * from "./withdrawalInitiated/default.handler";
 export * from "./withdrawalInitiated/assetRouter.handler";
 export * from "./mint/ethMintFromL1.handler";
 export * from "./withdrawal/ethWithdrawalToL1.handler";
+export * from "./bridgeBurn/nativeTokenVault.handler";
