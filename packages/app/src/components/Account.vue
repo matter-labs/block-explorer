@@ -58,7 +58,7 @@
 
     <Tabs v-if="account?.address && !pending" class="account-tabs" :tabs="tabs">
       <template #tab-1-content>
-        <TransactionsTable class="transactions-table" :search-params="transactionsSearchParams">
+        <TransactionsTable class="transactions-table" :search-params="transactionsSearchParams" use-query-pagination>
           <template #not-found>
             <TransactionEmptyState />
           </template>
