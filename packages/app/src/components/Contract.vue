@@ -66,6 +66,7 @@
           class="transactions-table"
           :search-params="transactionsSearchParams"
           :contract-abi="contractABI"
+          use-query-pagination
         >
           <template #not-found>
             <TransactionEmptyState />
