@@ -4,7 +4,7 @@ on: pull_request
 jobs:
   build:
     name: Build and Test App
-    runs-on: matterlabs-firebase-deployer
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write

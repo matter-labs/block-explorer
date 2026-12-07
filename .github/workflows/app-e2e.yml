@@ -37,7 +37,7 @@ env:
 
 jobs:
   e2e:
-    runs-on: [matterlabs-ci-runner]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     defaults:
