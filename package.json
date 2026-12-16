@@ -69,6 +69,9 @@
     "ethers": {
       "ws": "^8.23.2"
     },
-    "@grpc/grpc-js": "^1.9.16"
+    "@grpc/grpc-js": "^1.9.16",
+    "typeorm": {
+      "glob": "^14.0.9"
+    }
   }
 }
