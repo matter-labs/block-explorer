@@ -51,7 +51,7 @@ describe("BatchController (e2e)", () => {
   });
 
   afterAll(async () => {
-    await batchRepository.delete({});
+    await batchRepository.createQueryBuilder().delete().execute();
 
     await app.close();
   });

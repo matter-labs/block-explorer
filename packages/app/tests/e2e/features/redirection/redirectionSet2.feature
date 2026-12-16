@@ -91,7 +91,7 @@ Feature: Redirection
   #Transaction page 241 - navigation, 553 - redirection
   @id241 @id553 @id339 @id340 @testnet @testnetSmokeSuite
   Scenario Outline: Verify redirection from Transaction page after "<Artifact type>" click
-    Given I go to page "/tx/0x095ba0e946b09767085c7ddfb0f9ff36fab230fc819b56d41185a3033de27bea"
+    Given I go to page "/tx/0x7a8194da08b5826c149f692c7c6de99e7e00df788d33b44705ef73d32c5badd1"
     When I click on the first "<Artifact type>" link
     Given Page with part address "<url>" includes ID result
 

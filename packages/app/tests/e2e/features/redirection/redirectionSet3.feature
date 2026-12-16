@@ -43,7 +43,7 @@ Feature: Redirection
   #369 Contract page - Pages - Redirection
   @id369 @testnet @testnetSmokeSuite
   Scenario: Verify contract link on the Contacts page
-    Given I go to page "/address/0xed7175341f123f7718aBaCF1702d6980CFc08784"
+    Given I go to page "/address/0x48CB3f1B543C1868aC53f14D200e837373492AED"
     When I click on the first "from address" link
     Given Page with part address "/address/" includes ID result
 

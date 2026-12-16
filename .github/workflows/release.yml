@@ -23,7 +23,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -57,6 +57,7 @@ jobs:
     runs-on: [matterlabs-ci-runner]
     permissions:
       contents: read
+      id-token: write
     needs: createReleaseVersion
     if: ${{ github.ref == 'refs/heads/era' && needs.createReleaseVersion.outputs.releaseVersion != '' }}
     steps:
@@ -77,6 +78,12 @@ jobs:
           sha=$(git rev-parse --short HEAD)
           ts=$(date +%s%N | cut -b1-13)
           echo "::set-output name=imageTag::${sha}-${ts}-era"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_AR_PUBLISHER_SERVICE_ACCOUNT }}
 
       - name: Auth to google artifact registry
         run: |
@@ -137,6 +144,7 @@ jobs:
     runs-on: matterlabs-firebase-deployer
     permissions:
       contents: read
+      id-token: write
     needs: createReleaseVersion
     if: ${{ github.ref == 'refs/heads/era' && needs.createReleaseVersion.outputs.releaseVersion != '' }}
     steps:
@@ -147,7 +155,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
 
       - name: Install Firebase CLI and auth
         run: |
@@ -180,6 +188,12 @@ jobs:
       - name: Unzip Storybook package
         run: |
           unzip storybook-static.zip -d packages/app
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_FIREBASE_DEPLOYER_SERVICE_ACCOUNT }}
 
       - name: Deploy
         working-directory: ./packages/app

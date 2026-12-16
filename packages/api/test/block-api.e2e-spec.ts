@@ -66,8 +66,8 @@ describe("Block API (e2e)", () => {
   });
 
   afterAll(async () => {
-    await blockRepository.delete({});
-    await batchRepository.delete({});
+    await blockRepository.createQueryBuilder().delete().execute();
+    await batchRepository.createQueryBuilder().delete().execute();
 
     await app.close();
   });
