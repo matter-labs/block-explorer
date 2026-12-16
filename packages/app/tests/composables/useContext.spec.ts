@@ -37,6 +37,19 @@ describe("useContext:", () => {
         mockEnvironmentConfig.mockRestore();
       });
 
+      it("uses the default icon for networks configured without one", () => {
+        const networkWithoutIcon = { ...TESTNET_NETWORK, icon: undefined as unknown as string };
+        const networkWithIcon = { ...TESTNET_BETA_NETWORK, icon: "/images/custom-icon.svg" };
+        const mockEnvironmentConfig = vi.spyOn(useEnvironmentConfig, "default").mockReturnValue({
+          networks: computed(() => [networkWithoutIcon, networkWithIcon]),
+          baseTokenAddress: computed(() => "0x000000000000000000000000000000000000800A"),
+        });
+        const context = useContext.default();
+        expect(context.networks.value[0].icon).toBe("/images/icons/zksync-arrows.svg");
+        expect(context.networks.value[1].icon).toBe("/images/custom-icon.svg");
+        mockEnvironmentConfig.mockRestore();
+      });
+
       it("returns list with default network when environmentConfig is not available", () => {
         const context = useContext.default();
         expect(context.networks.value).toEqual([DEFAULT_NETWORK]);
