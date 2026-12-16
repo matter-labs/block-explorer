@@ -6,7 +6,7 @@ export const DEFAULT_NETWORK: NetworkConfig = {
   isZKsyncOS: false,
   apiUrl: "https://block-explorer-api.zksync-era-testnet.zksync.dev",
   verificationApiUrl: "https://explorer-api.zksync-era-testnet.zksync.dev",
-  bridgeUrl: "https://portal.zksync.io/?network=era-testnet",
+  bridgeUrl: "https://portal.zksync.io/bridge/?network=era-testnet",
   hostnames: ["https://block-explorer.zksync-era-testnet.zksync.dev"],
   icon: "/images/icons/zksync-arrows.svg",
   l1ExplorerUrl: "https://sepolia.etherscan.io",

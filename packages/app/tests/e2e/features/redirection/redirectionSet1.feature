@@ -62,7 +62,7 @@ Feature: Redirection
 
     Examples:
       | Sub-Section | url                                              | redirect_url                    |
-      | Bridge      | https://portal.zksync.io/?network=era-testnet | https://portal.zksync.io/?network=era-testnet |
+      | Bridge      | https://portal.zksync.io/bridge/?network=era-testnet | https://portal.zksync.io/bridge/?network=era-testnet |
 
   @id253:IV @featureEnv @mainnet
   Scenario Outline: Verify redirection for "<Sub-Section>" in Tools menu

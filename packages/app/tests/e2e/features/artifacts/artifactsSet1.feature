@@ -15,7 +15,7 @@ Feature: Main Page
     Examples:
       | Sub-Section                 | url                                              |
       | Smart Contract Verification | /contracts/verify                                |
-      | Bridge                      | https://portal.zksync.io/?network=era-testnet |
+      | Bridge                      | https://portal.zksync.io/bridge/?network=era-testnet |
 
   @id253:II @mainnet
   Scenario Outline: Check the element "<Sub-Section>" in Tools section is available, clickable and have correct href (Mainnet)
