@@ -38,7 +38,11 @@ export default (): Context => {
       Array.isArray(environmentConfig.networks.value) && environmentConfig.networks.value.length
         ? environmentConfig.networks.value
         : [DEFAULT_NETWORK];
-    configuredNetworks.forEach((network) => (network.baseTokenAddress = checksumAddress(network.baseTokenAddress)));
+    configuredNetworks.forEach((network) => {
+      network.baseTokenAddress = checksumAddress(network.baseTokenAddress);
+      // Runtime configs may omit the icon, which leaves an empty image in the network switch.
+      network.icon = network.icon || DEFAULT_NETWORK.icon;
+    });
     return configuredNetworks;
   });
   const currentNetwork = computed(() => {

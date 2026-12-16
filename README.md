@@ -137,7 +137,7 @@ ZKsync Era Block Explorer is distributed under the terms of either
 at your option.
 
 ## 🔗 Production links
-- Testnet Sepolia API: https://block-explorer-api.sepolia.zksync.dev
+- Testnet API: https://block-explorer-api.zksync-era-testnet.zksync.dev
 - Mainnet API: https://block-explorer-api.mainnet.zksync.io
-- Testnet Sepolia App: https://sepolia.explorer.zksync.io
+- Testnet App: https://block-explorer.zksync-era-testnet.zksync.dev
 - Mainnet App: https://explorer.zksync.io

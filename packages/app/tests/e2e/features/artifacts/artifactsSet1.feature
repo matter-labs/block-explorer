@@ -15,7 +15,7 @@ Feature: Main Page
     Examples:
       | Sub-Section                 | url                                              |
       | Smart Contract Verification | /contracts/verify                                |
-      | Bridge                      | https://portal.zksync.io/bridge/?network=sepolia |
+      | Bridge                      | https://portal.zksync.io/bridge/?network=era-testnet |
 
   @id253:II @mainnet
   Scenario Outline: Check the element "<Sub-Section>" in Tools section is available, clickable and have correct href (Mainnet)
@@ -57,7 +57,7 @@ Feature: Main Page
 
   Examples:
       | Value                       | Dropdown |
-      | ZKsync Era Sepolia Testnet  | network  |
+      | ZKsync Era Testnet  | network  |
 
   @id254:II @productionEnv
   Scenario Outline: Check dropdown "<Dropdown>" for "<Value>" and verify
@@ -66,7 +66,7 @@ Feature: Main Page
 
   Examples:
       | Value                      | Dropdown |
-      | ZKsync Era Sepolia Testnet | network  |
+      | ZKsync Era Testnet | network  |
 
   Scenario: Network stats is displayed
     Then Element with "text" "Network Stats" should be "visible"
