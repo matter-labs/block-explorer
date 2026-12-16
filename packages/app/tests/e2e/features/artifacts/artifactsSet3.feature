@@ -45,7 +45,7 @@ Feature: Main Page
     Examples:
       | Page                                                                   |
       | /tx/0x4f7406f5565d875ce1a2ebb7c83f582e9795294ad57276eae3909b59537ab051 |
-      | /address/0xed7175341f123f7718aBaCF1702d6980CFc08784                    |
+      | /address/0x48CB3f1B543C1868aC53f14D200e837373492AED                    |
       | /block/1                                                               |
       | /address/0x574343B3d1544477f2C4dF38c2Ef720Ab33e782b                    |
 
@@ -90,18 +90,18 @@ Feature: Main Page
 
   @id381 @testnet @testnetSmokeSuite
   Scenario Outline: Verify label "out" for Account info on Account page
-    When I go to page "/address/0xed7175341f123f7718aBaCF1702d6980CFc08784"
+    When I go to page "/address/0x48CB3f1B543C1868aC53f14D200e837373492AED"
     Then Element with "text" "out" should be "visible"
 
   @id380 @testnet @testnetSmokeSuite
   Scenario: Verify label "in" for Account info on Account page
-    Given I go to page "/address/0xed7175341f123f7718aBaCF1702d6980CFc08784"
+    Given I go to page "/address/0x48CB3f1B543C1868aC53f14D200e837373492AED"
     # When I click by text "Show more transactions ->"
     Then Element with "text" "in" should be "visible"
 
   @id382 @testnet @testnetSmokeSuite
   Scenario: Verify label "self" for Account info on Account page
-    Given I go to page "/address/0xed7175341f123f7718aBaCF1702d6980CFc08784"
+    Given I go to page "/address/0x48CB3f1B543C1868aC53f14D200e837373492AED"
     # When I click by text "Show more transactions ->"
     Then Element with "text" "self" should be "visible"
 
@@ -142,7 +142,7 @@ Feature: Main Page
 
   @id258 @testnet @testnetSmokeSuite
   Scenario Outline: Check data type dropdown for "<Row>" and select "<Value>"
-    Given I go to page "/tx/0x4dca9c536124e5e2b29af17d075c3e55d15f119acf5f3327c9fdb1a3ffeab427"
+    Given I go to page "/tx/0x7a8194da08b5826c149f692c7c6de99e7e00df788d33b44705ef73d32c5badd1"
     When I select "Logs" tab on "Transaction" page
     When I click on datatype dropdown of "<Row>" row
     When I click by text "<Value>"
@@ -189,7 +189,7 @@ Feature: Main Page
 
   @id588 @testnet @testnetSmokeSuite
   Scenario: Check Processed status component for Transaction page
-    Given I go to page "/tx/0x4dca9c536124e5e2b29af17d075c3e55d15f119acf5f3327c9fdb1a3ffeab427"
+    Given I go to page "/tx/0x7a8194da08b5826c149f692c7c6de99e7e00df788d33b44705ef73d32c5badd1"
     Then Verify the badge with "Processed" status is visible
     Then Verify the badge with "Executed" status is visible
     Then Element with "text" "Executed" should be "visible"
@@ -197,7 +197,7 @@ Feature: Main Page
 
   @id589 @testnet @testnetSmokeSuite
   Scenario: Check Failed status component for Transaction page
-    Given I go to page "/tx/0xd5f436a8f6785ae6d4d21375c5f497e4d0350407582a584a867cd7e01efbbc15"
+    Given I go to page "/tx/0xde187e87aaf0d6bfc9b9c9b63e43eb12a86b0d8f84c695633b7b3990287b09f5"
     Then Verify the badge with "Failed" status is visible
     Then Element with "text" "Failed" should be "visible"
     # Then Status component color with "failed" status should be "red"
