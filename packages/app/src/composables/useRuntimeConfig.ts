@@ -3,19 +3,19 @@ import type { NetworkConfig, RuntimeConfig } from "@/configs";
 import { checksumAddress } from "@/utils/formatters";
 export const DEFAULT_NETWORK: NetworkConfig = {
   groupId: "era",
-  apiUrl: "https://block-explorer-api.sepolia.zksync.dev",
-  verificationApiUrl: "https://explorer.sepolia.era.zksync.dev",
-  bridgeUrl: "https://portal.zksync.io/bridge/?network=sepolia",
-  hostnames: ["https://sepolia.explorer.zksync.io"],
+  apiUrl: "https://block-explorer-api.zksync-era-testnet.zksync.dev",
+  verificationApiUrl: "https://explorer-api.zksync-era-testnet.zksync.dev",
+  bridgeUrl: "https://portal.zksync.io/bridge/?network=era-testnet",
+  hostnames: ["https://block-explorer.zksync-era-testnet.zksync.dev"],
   icon: "/images/icons/zksync-arrows.svg",
   l1ExplorerUrl: "https://sepolia.etherscan.io",
   l1ChainId: 11155111,
-  l2ChainId: 300,
-  l2NetworkName: "ZKsync Era Sepolia Testnet",
+  l2ChainId: 312,
+  l2NetworkName: "ZKsync Era Testnet",
   maintenance: false,
-  name: "sepolia",
+  name: "era-testnet",
   published: true,
-  rpcUrl: "https://sepolia.era.zksync.dev",
+  rpcUrl: "https://rpc.zksync-era-testnet.zksync.dev",
   baseTokenAddress: checksumAddress("0x000000000000000000000000000000000000800A"),
 };
 
