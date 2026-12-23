@@ -10,6 +10,8 @@ name: Deploy App to Production
 jobs:
   deploy:
     name: Deploy
+    # The deploy runners only accept this workflow from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: matterlabs-firebase-deployer
     permissions:
       contents: read
