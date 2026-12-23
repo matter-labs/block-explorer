@@ -20,9 +20,12 @@ const router = {
   push: vi.fn(),
 };
 
+const routeQueryMock = vi.fn(() => ({}));
 vi.mock("vue-router", () => ({
   useRouter: () => router,
-  useRoute: vi.fn(),
+  useRoute: () => ({
+    query: routeQueryMock(),
+  }),
 }));
 vi.mock("@/composables/useTokenLibrary", () => {
   return {
@@ -263,6 +266,41 @@ describe("Transfers:", () => {
       it("does not render pagination", async () => {
         expect(renderResult!.container.querySelector(".pagination")).toBeNull();
       });
+    });
+  });
+
+  describe("Table loading:", () => {
+    afterEach(() => {
+      routeQueryMock.mockReset();
+      routeQueryMock.mockImplementation(() => ({}));
+    });
+
+    const mountTable = () =>
+      mount(Table, {
+        props: {
+          address: "0x0a27CaAeaD54cc6976175F6f4888beB1f871706b",
+        },
+        global: {
+          plugins: [i18n, $testId],
+          stubs: { RouterLink: RouterLinkStub },
+        },
+      });
+
+    it("loads transfers with page size from the route query", () => {
+      routeQueryMock.mockReturnValue({ pageSize: "50" });
+      const load = vi.fn();
+      mockTransfers = useTransfersMock({ load });
+      const wrapper = mountTable();
+      expect(load).toHaveBeenCalledWith(1, 50);
+      wrapper.unmount();
+    });
+
+    it("loads transfers with default page size when it is not in the route query", () => {
+      const load = vi.fn();
+      mockTransfers = useTransfersMock({ load });
+      const wrapper = mountTable();
+      expect(load).toHaveBeenCalledWith(1, 10);
+      wrapper.unmount();
     });
   });
 });

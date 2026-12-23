@@ -55,10 +55,10 @@ const breadcrumbItems = computed((): BreadcrumbItem[] => [
 ]);
 
 watch(
-  () => route.query.page,
-  (page) => {
+  [() => route.query.page, () => route.query.pageSize],
+  ([page, pageSize]) => {
     const currentPage = page ? parseInt(page as string) : 1;
-    load(currentPage);
+    load(currentPage, parseInt(pageSize as string) || 10);
   },
   { immediate: true }
 );

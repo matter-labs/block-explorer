@@ -119,4 +119,33 @@ describe("BlocksView:", () => {
     expect(wrapper.findAll(".blocks-table tbody tr").length).toBe(10);
     expect(wrapper.find(".pagination-container").exists()).toBe(false);
   });
+
+  it("loads blocks with page and page size from the route query", async () => {
+    routeQueryMock.mockReturnValue({ page: "3", pageSize: "50" });
+    const load = vi.fn();
+    mockBlockCollection = useBlocksMock({ load });
+    mount(BlocksView, {
+      global: {
+        stubs: {
+          RouterLink: RouterLinkStub,
+        },
+        plugins: [i18n, $testId],
+      },
+    });
+    expect(load).toHaveBeenCalledWith(3, 50);
+  });
+
+  it("loads blocks with default page size when it is not in the route query", async () => {
+    const load = vi.fn();
+    mockBlockCollection = useBlocksMock({ load });
+    mount(BlocksView, {
+      global: {
+        stubs: {
+          RouterLink: RouterLinkStub,
+        },
+        plugins: [i18n, $testId],
+      },
+    });
+    expect(load).toHaveBeenCalledWith(1, 10);
+  });
 });

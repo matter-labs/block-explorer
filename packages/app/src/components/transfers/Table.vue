@@ -150,6 +150,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 
 import EmptyState from "./EmptyState.vue";
 import LoadingState from "./LoadingState.vue";
@@ -175,6 +176,7 @@ import { TimeFormat } from "@/types";
 import { utcStringFromISOString } from "@/utils/helpers";
 
 const { t } = useI18n();
+const route = useRoute();
 
 const props = defineProps({
   address: {
@@ -202,9 +204,9 @@ function shortenTokenId(tokenId = "") {
 const activePage = ref(1);
 
 watch(
-  [activePage, () => props.address],
-  ([page]) => {
-    load(page);
+  [activePage, () => route.query.pageSize, () => props.address],
+  ([page, pageSize]) => {
+    load(page, parseInt(pageSize as string) || 10);
   },
   { immediate: true }
 );
