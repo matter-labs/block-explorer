@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, type SpyInstance, vi } fro
 import { render } from "@testing-library/vue";
 import { RouterLinkStub } from "@vue/test-utils";
 
-import { useContextMock } from "./../mocks";
+import { useContextMock, useTransactionsMock } from "./../mocks";
 
 import Contract from "@/components/Contract.vue";
 
@@ -22,12 +22,12 @@ const router = {
   },
 };
 
+const routeQueryMock = vi.fn(() => ({}));
+
 vi.mock("vue-router", () => ({
   useRouter: () => router,
   useRoute: () => ({
-    query: {
-      page: vi.fn(),
-    },
+    query: routeQueryMock(),
   }),
 }));
 
@@ -99,5 +99,27 @@ describe("Contract:", () => {
     });
     expect(container.querySelector(".title-container")?.textContent?.trim()).toContain("DARA2");
     expect(container.querySelector(".title-container")?.textContent?.trim()).toContain("Source Code");
+  });
+  it("loads the transactions page from the route query", () => {
+    routeQueryMock.mockReturnValue({ page: "3" });
+    const load = vi.fn();
+    const mockTransactions = useTransactionsMock({ load });
+    render(Contract, {
+      props: {
+        contract: {
+          ...ERC20Contract.info,
+          verificationInfo: null,
+        },
+        pending: false,
+        failed: false,
+      },
+      global: {
+        plugins: [i18n, $testId],
+        stubs: { RouterLink: RouterLinkStub, TransfersTable: { template: "<div />" } },
+      },
+    });
+    expect(load).toHaveBeenCalledWith(3, 10);
+    mockTransactions.mockRestore();
+    routeQueryMock.mockReturnValue({});
   });
 });
